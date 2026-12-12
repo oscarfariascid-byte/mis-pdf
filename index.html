@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis PDF</title>
+<style>
+  #libro{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:#292524}
+  #libro[open]{display:flex;flex-direction:column}
+  #hojas{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;padding:12px;cursor:pointer}
+  #hojas img{max-height:100%;max-width:50%;min-width:0;object-fit:contain;background:#fff;box-shadow:0 8px 30px #0008;animation:hoja .25s ease-out}
+  #hojas img:only-child{max-width:100%}
+  #hojas img+img{border-left:1px solid #0003}
+  @keyframes hoja{from{opacity:.3;transform:translateX(10px)}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-stone-100 text-stone-800">
+<header class="sticky top-0 bg-stone-900 text-amber-100 p-4 flex flex-wrap gap-3 items-center">
+  <h1 class="text-xl font-serif font-bold mr-auto">Mis PDF</h1>
+  <input id="q" placeholder="Buscar…" class="rounded bg-white text-stone-900 px-3 py-1">
+  <select id="formato" class="rounded bg-white text-stone-900 px-2 py-1">
+    <option value="media">Media carta 13 pt</option><option value="carta">Carta 12 pt</option>
+  </select>
+  <button id="salir" class="border border-amber-100 rounded px-3 py-1">Cerrar visor</button>
+</header>
+<p id="aviso" class="px-4 pt-3 text-sm"></p>
+<main id="lista" class="p-4 max-w-5xl mx-auto space-y-3"></main>
+<dialog id="editor" class="m-auto w-11/12 max-w-3xl rounded-lg p-4">
+  <h2 class="font-bold mb-2">Texto (pega aquí lo revisado por la IA)</h2>
+  <textarea id="txt" class="w-full h-96 border rounded p-2 text-sm font-mono"></textarea>
+  <div class="flex gap-2 justify-end mt-2">
+    <button id="copiar" class="border rounded px-3 py-1">Copiar texto</button>
+    <button id="guardar" class="bg-amber-700 text-white rounded px-3 py-1">Guardar como revisado</button>
+    <button onclick="editor.close()" class="border rounded px-3 py-1">Cerrar</button>
+  </div>
+</dialog>
+<dialog id="libro" class="text-amber-100">
+  <div class="flex flex-wrap gap-3 items-center p-2 bg-stone-900">
+    <b id="titulo" class="font-serif mr-auto"></b>
+    <button id="atras" class="border rounded px-3 py-1">◀</button>
+    <label>Pág. <input id="num" type="number" min="1" class="w-20 rounded bg-white text-stone-900 px-2"> <span id="total"></span></label>
+    <button id="adelante" class="border rounded px-3 py-1">▶</button>
+    <a id="original" target="_blank" class="underline">Abrir PDF</a>
+    <button onclick="libro.close()" class="border rounded px-3 py-1">Cerrar</button>
+  </div>
+  <div id="hojas"></div>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+let docs = [], actual;
+const el = (tag, cls, txt) => Object.assign(document.createElement(tag), {className: cls, textContent: txt ?? ''});
+
+async function api(url, body) {
+  const r = await fetch(url, body && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const d = await r.json();
+  if (!r.ok) { $('aviso').textContent = '⚠ ' + d.error; alert(d.error); throw d.error; }
+  return d;
+}
+async function cargar() { docs = await api('/lista'); pintar(); }
+
+function boton(txt, fn) {
+  const b = el('button', 'border border-stone-300 rounded px-2 py-1 text-sm hover:bg-amber-100', txt);
+  b.onclick = async () => { b.disabled = true; try { await fn(); } finally { b.disabled = false; } };
+  return b;
+}
+function pintar() {
+  const q = $('q').value.toLowerCase(), grupos = {};
+  docs.filter(d => d.ruta.toLowerCase().includes(q)).forEach(d => (grupos[d.carpeta] ??= []).push(d));
+  $('lista').replaceChildren(...Object.entries(grupos).map(([carpeta, items]) => {
+    const g = el('details', 'bg-white rounded-lg shadow p-3'); g.open = true;
+    g.append(el('summary', 'font-semibold cursor-pointer', `${carpeta} (${items.length})`));
+    items.forEach(d => g.append(fila(d)));
+    return g;
+  }));
+}
+function fila(d) {
+  const f = el('div', 'flex flex-wrap gap-2 items-center border-t mt-2 pt-2');
+  const info = el('div', 'mr-auto');
+  info.append(el('div', 'font-serif', d.titulo), el('div', 'text-xs text-stone-500',
+    `${d.mb} MB · ${new Date(d.fecha * 1000).toLocaleDateString('es')}` +
+    (d.texto ? ' · texto ✓' : '') + (d.revisado ? ' · revisado ✓' : '') + (d.salida ? ' · PDF ✓' : '')));
+  const ruta = encodeURIComponent(d.ruta);
+  const hacer = async (url, extra) => { Object.assign(d, await api(url, {ruta: d.ruta, ...extra})); pintar(); };
+  f.append(info, boton('Leer', () => leer(d, false)),
+    boton('1. A texto', () => !d.texto || confirm('¿Volver a extraer el texto?') ? hacer('/extraer') : null));
+  if (d.texto || d.revisado) f.append(
+    boton('2. Pedir revisión', async () => {
+      const {encargo} = await api('/texto?ruta=' + ruta);
+      await navigator.clipboard.writeText(encargo);
+      $('aviso').textContent = 'Encargo copiado. Pégalo en Claude Code o Gemini.';
+    }),
+    boton('Editar', async () => { actual = d; $('txt').value = (await api('/texto?ruta=' + ruta)).texto; editor.showModal(); }),
+    boton('3. Crear PDF', () => hacer('/generar', {formato: $('formato').value})));
+  if (d.salida) f.append(boton('Leer nuevo', () => leer(d, true)));
+  return f;
+}
+// Lector tipo libro: portada sola y luego pliegos 2-3, 4-5…
+let lib;
+async function leer(d, nuevo) {
+  const q = `ruta=${encodeURIComponent(d.ruta)}&nuevo=${nuevo ? 1 : 0}`;
+  const {total} = await api('/paginas?' + q);
+  const clave = 'pag:' + q;
+  lib = {q, total, clave, v: Date.now()};
+  $('titulo').textContent = d.titulo;
+  $('total').textContent = '/ ' + total;
+  $('original').href = (nuevo ? '/salida?' : '/pdf?') + q;
+  libro.showModal();
+  ir(+localStorage.getItem(clave) || 1);
+}
+const doble = () => innerWidth > innerHeight;
+const url = n => `/pagina?${lib.q}&n=${n}&v=${lib.v}`;
+function ir(n) {
+  n = Math.min(Math.max(n || 1, 1), lib.total);
+  if (doble() && n > 1) n -= n % 2;
+  lib.n = n;
+  const vista = doble() && n > 1 && n < lib.total ? [n, n + 1] : [n];
+  $('hojas').replaceChildren(...vista.map(p => Object.assign(new Image(), {src: url(p), alt: 'Página ' + p})));
+  $('num').value = n;
+  localStorage.setItem(lib.clave, n);
+  const sig = vista.at(-1);
+  [sig + 1, sig + 2].filter(p => p <= lib.total).forEach(p => new Image().src = url(p));
+}
+const pasar = s => ir(doble() ? (s > 0 ? (lib.n === 1 ? 2 : lib.n + 2) : lib.n - 2) : lib.n + s);
+$('atras').onclick = () => pasar(-1);
+$('adelante').onclick = () => pasar(1);
+$('num').onchange = () => ir(+$('num').value);
+$('hojas').onclick = e => pasar(e.clientX < innerWidth / 2 ? -1 : 1);
+addEventListener('keydown', e => {
+  if (!libro.open || e.target === $('num')) return;
+  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); pasar(1); }
+  if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); pasar(-1); }
+});
+addEventListener('resize', () => libro.open && ir(lib.n));
+$('salir').onclick = async () => {
+  await api('/salir', {});
+  document.body.replaceChildren(el('p', 'p-8 text-lg', 'Visor cerrado. Ya puedes cerrar la pestaña.'));
+};
+$('q').oninput = pintar;
+$('copiar').onclick = () => navigator.clipboard.writeText($('txt').value);
+$('guardar').onclick = async () => {
+  Object.assign(actual, await api('/guardar', {ruta: actual.ruta, texto: $('txt').value}));
+  editor.close(); pintar();
+};
+cargar();
+</script>
+</body>
+</html>
