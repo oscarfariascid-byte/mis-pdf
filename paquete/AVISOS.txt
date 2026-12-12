@@ -1,0 +1,6 @@
+Mis PDF (licencia MIT) se distribuye junto con estos programas independientes:
+- Tailwind CSS (navegador), licencia MIT: https://github.com/tailwindlabs/tailwindcss
+- Typst, licencia Apache 2.0: https://github.com/typst/typst
+- Poppler (pdftotext, pdftoppm, pdfinfo), licencia GPL: https://gitlab.freedesktop.org/poppler/poppler
+  Binarios de Windows: https://github.com/oschwartz10612/poppler-windows
+  Linux: paquetes de Ubuntu. Mac: paquetes de Homebrew.

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Mis PDF
+Exec=visor_pdf
+Icon=mis-pdf
+Terminal=false
+Categories=Office;

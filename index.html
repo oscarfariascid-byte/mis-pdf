@@ -12,7 +12,7 @@
   #hojas img+img{border-left:1px solid #0003}
   @keyframes hoja{from{opacity:.3;transform:translateX(10px)}}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<script src="/tailwind.js"></script>
 </head>
 <body class="bg-stone-100 text-stone-800">
 <header class="sticky top-0 bg-stone-900 text-amber-100 p-4 flex flex-wrap gap-3 items-center">
@@ -48,6 +48,7 @@
 <script>
 const $ = id => document.getElementById(id);
 let docs = [], actual;
+const abiertas = new Set();
 const el = (tag, cls, txt) => Object.assign(document.createElement(tag), {className: cls, textContent: txt ?? ''});
 
 async function api(url, body) {
@@ -56,7 +57,12 @@ async function api(url, body) {
   if (!r.ok) { $('aviso').textContent = '⚠ ' + d.error; alert(d.error); throw d.error; }
   return d;
 }
-async function cargar() { docs = await api('/lista'); pintar(); }
+async function cargar() {
+  $('aviso').textContent = 'Buscando PDF en tu equipo…';
+  docs = await api('/lista');
+  $('aviso').textContent = `${docs.length} PDF encontrados.`;
+  pintar();
+}
 
 function boton(txt, fn) {
   const b = el('button', 'border border-stone-300 rounded px-2 py-1 text-sm hover:bg-amber-100', txt);
@@ -67,8 +73,9 @@ function pintar() {
   const q = $('q').value.toLowerCase(), grupos = {};
   docs.filter(d => d.ruta.toLowerCase().includes(q)).forEach(d => (grupos[d.carpeta] ??= []).push(d));
   $('lista').replaceChildren(...Object.entries(grupos).map(([carpeta, items]) => {
-    const g = el('details', 'bg-white rounded-lg shadow p-3'); g.open = true;
-    g.append(el('summary', 'font-semibold cursor-pointer', `${carpeta} (${items.length})`));
+    const g = el('details', 'bg-white rounded-lg shadow p-3'); g.open = q !== '' || abiertas.has(carpeta);
+    g.ontoggle = () => g.open ? abiertas.add(carpeta) : abiertas.delete(carpeta);
+    g.append(el('summary', 'font-semibold cursor-pointer break-all', `${carpeta} (${items.length})`));
     items.forEach(d => g.append(fila(d)));
     return g;
   }));
