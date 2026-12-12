@@ -8,10 +8,25 @@ Visor local de PDF para Linux, con backend en Rust y página en Tailwind.
 
 Extraer el texto y crear el PDF ocurre en tu equipo, sin gastar tokens. Solo la revisión los usa.
 
-## Requisitos
+## Descargas
+
+En [Releases](../../releases): instalador para Windows, AppImage para Linux y DMG para Mac con chip Apple.
+Incluyen Typst y Poppler, así que no hay que instalar nada más. No están firmados:
+
+- **Windows:** en el aviso de SmartScreen, «Más información» → «Ejecutar de todas formas».
+- **Mac:** tras el primer intento, Ajustes → Privacidad y seguridad → «Abrir igualmente».
+- **Linux:** `chmod +x` al AppImage y ábrelo.
+
+Busca PDF en tu carpeta personal y en los demás discos, y los agrupa por su ubicación real.
+Los textos y PDF nuevos quedan en `Documentos/Mis PDF`. Para limitar la búsqueda, crea ahí
+`carpetas.txt` con una carpeta por línea.
+
+## Compilar desde el código
+
+Requisitos:
 
 [Rust](https://rustup.rs), [Typst](https://typst.app) y `poppler-utils` (`pdftotext`, `pdftoppm`, `pdfinfo`).
-La página carga Tailwind desde jsDelivr, así que necesita internet para verse con estilos.
+Solo hace falta para compilar; los instaladores ya lo incluyen todo.
 
 ## Uso
 
@@ -21,8 +36,7 @@ La página carga Tailwind desde jsDelivr, así que necesita internet para verse 
 ./abrir.sh pdf "Documentos/libro.pdf" carta # sin "carta": media carta
 ```
 
-Las carpetas que se leen (`CER`, `Escritorio`, `Documentos`) se cambian en `CARPETAS`, en `src/main.rs`.
-Las instrucciones para la IA están en `REVISION.md`.
+Con `abrir.sh`, los datos quedan en la carpeta del proyecto. Las instrucciones para la IA están en `REVISION.md`.
 
 ## Límites
 

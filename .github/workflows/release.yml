@@ -1,0 +1,130 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TYPST: v0.15.1
+  POPPLER_WIN: v26.09.0-0
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static  # sin Visual C++ Redistributable
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked
+      - name: Reunir herramientas
+        run: |
+          mkdir -p app/herramientas descargas
+          gh release download "$TYPST" -R typst/typst -p typst-x86_64-pc-windows-msvc.zip -D descargas
+          gh release download "$POPPLER_WIN" -R oschwartz10612/poppler-windows -p '*.zip' -D descargas
+          for z in descargas/*.zip; do 7z x -y -odescargas "$z" > /dev/null; done
+          cp target/release/visor_pdf.exe LICENSE paquete/AVISOS.txt app/
+          cp descargas/typst-*/typst.exe app/herramientas/
+          bin=$(dirname "$(find descargas -name pdftotext.exe | head -n1)")
+          cp "$bin"/pdftotext.exe "$bin"/pdftoppm.exe "$bin"/pdfinfo.exe "$bin"/*.dll app/herramientas/
+          # Librerías de Visual C++ que Poppler necesita y un Windows limpio no trae
+          cp /c/Windows/System32/{msvcp140,vcruntime140,vcruntime140_1}.dll app/herramientas/
+      - name: Probar
+        run: sh paquete/prueba.sh app/visor_pdf.exe app/herramientas/typst.exe
+      - name: Crear instalador
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0' }
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$v" paquete\instalador.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: dist/*.exe, if-no-files-found: error }
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: cargo build --release --locked
+      - name: Crear AppImage
+        run: |
+          gh release download "$TYPST" -R typst/typst -p typst-x86_64-unknown-linux-musl.tar.xz
+          tar -xf typst-*.tar.xz
+          cp typst-*/typst .
+          gh release download continuous -R linuxdeploy/linuxdeploy -p linuxdeploy-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage
+          mkdir -p AppDir/usr/share/doc/mis-pdf dist
+          cp LICENSE paquete/AVISOS.txt AppDir/usr/share/doc/mis-pdf/
+          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 LDAI_OUTPUT="dist/Mis-PDF-${GITHUB_REF_NAME//\//-}-linux-x86_64.AppImage" \
+            ./linuxdeploy-x86_64.AppImage --appdir AppDir \
+            -e target/release/visor_pdf -e typst \
+            -e /usr/bin/pdftotext -e /usr/bin/pdftoppm -e /usr/bin/pdfinfo \
+            -d paquete/mis-pdf.desktop -i paquete/mis-pdf.svg --output appimage
+      - name: Probar
+        run: APPIMAGE_EXTRACT_AND_RUN=1 sh paquete/prueba.sh "$(ls "$PWD"/dist/*.AppImage)" ./typst
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: dist/*.AppImage, if-no-files-found: error }
+
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install poppler dylibbundler
+      - run: cargo build --release --locked
+      - name: Crear app y DMG
+        run: |
+          gh release download "$TYPST" -R typst/typst -p typst-aarch64-apple-darwin.tar.xz
+          tar -xf typst-*.tar.xz
+          C="dmg/Mis PDF.app/Contents"
+          mkdir -p "$C/MacOS" "$C/Resources" dist
+          cp target/release/visor_pdf typst-*/typst "$C/MacOS/"
+          for p in pdftotext pdftoppm pdfinfo; do cp "$(brew --prefix poppler)/bin/$p" "$C/MacOS/"; chmod u+w "$C/MacOS/$p"; done
+          cp LICENSE paquete/AVISOS.txt "$C/Resources/"
+          dylibbundler -of -cd -b -d "$C/libs" -p @executable_path/../libs/ \
+            -s "$(brew --prefix)/lib" -s "$(brew --prefix poppler)/lib" \
+            -x "$C/MacOS/pdftotext" -x "$C/MacOS/pdftoppm" -x "$C/MacOS/pdfinfo" < /dev/null
+          V="${GITHUB_REF_NAME#v}"
+          cat > "$C/Info.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>CFBundleName</key><string>Mis PDF</string>
+            <key>CFBundleIdentifier</key><string>io.github.mispdf</string>
+            <key>CFBundleExecutable</key><string>visor_pdf</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>$V</string>
+            <key>LSUIElement</key><true/>
+          </dict></plist>
+          PLIST
+          find "$C/libs" "$C/MacOS" -type f ! -name visor_pdf -exec codesign --force -s - {} \;
+          codesign --force -s - "dmg/Mis PDF.app"
+          if otool -L "$C"/MacOS/* "$C"/libs/* | grep /opt/homebrew; then echo "Quedan librerías de Homebrew"; exit 1; fi
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "Mis PDF" -srcfolder dmg -ov -format UDZO "dist/Mis-PDF-${GITHUB_REF_NAME//\//-}-mac-arm64.dmg"
+      - name: Probar
+        run: |
+          M="$PWD/dmg/Mis PDF.app/Contents/MacOS"
+          sh paquete/prueba.sh "$M/visor_pdf" "$M/typst"
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: dist/*.dmg, if-no-files-found: error }
+
+  publicar:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux, mac]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Publicar con las notas de la versión
+        run: |
+          awk -v v="## $GITHUB_REF_NAME " 'index($0, v) == 1 {s=1; next} /^## / {s=0} s' CHANGELOG.md > notas.md
+          test -s notas.md
+          gh release create "$GITHUB_REF_NAME" dist/* --title "Mis PDF $GITHUB_REF_NAME" --notes-file notas.md --verify-tag
