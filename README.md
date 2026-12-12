@@ -8,6 +8,10 @@ Visor local de PDF para Linux, con backend en Rust y página en Tailwind.
 
 Extraer el texto y crear el PDF ocurre en tu equipo, sin gastar tokens. Solo la revisión los usa.
 
+![Lista de PDF por carpeta](capturas/biblioteca.png)
+
+![Lector tipo libro](capturas/lector.png)
+
 ## Descargas
 
 En [Releases](../../releases): instalador para Windows, AppImage para Linux y DMG para Mac con chip Apple.
