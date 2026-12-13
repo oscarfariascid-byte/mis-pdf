@@ -1,6 +1,6 @@
 [package]
 name = "visor_pdf"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 license = "MIT"
 description = "Visor local de PDF: leer como libro, extraer texto, revisar con IA y volver a PDF"

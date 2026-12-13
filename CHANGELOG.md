@@ -1,6 +1,6 @@
 # Notas de versión
 
-## v0.2.0 (2026-12-12)
+## v0.2.1 (2026-12-12)
 
 **Nuevo**
 - Instalador para Windows, AppImage para Linux y DMG para Mac con chip Apple.
@@ -15,6 +15,10 @@
 - Los instaladores no están firmados; el README explica cómo abrirlos.
 - La revisión del texto necesita una IA externa (Claude, Gemini u otra); leer y crear PDF no.
 - Los PDF escaneados todavía no se pueden convertir a texto.
+
+## v0.2.0 (sin publicar)
+
+- La compilación para Linux falló; todo su contenido está en v0.2.1.
 
 ## v0.1.0 (2026-12-12)
 
