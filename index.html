@@ -2,153 +2,569 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mis PDF</title>
+<title>Mis PDF</title><link rel="icon" href="data:,">
 <style>
-  #libro{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:#292524}
-  #libro[open]{display:flex;flex-direction:column}
-  #hojas{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;padding:12px;cursor:pointer}
-  #hojas img{max-height:100%;max-width:50%;min-width:0;object-fit:contain;background:#fff;box-shadow:0 8px 30px #0008;animation:hoja .25s ease-out}
-  #hojas img:only-child{max-width:100%}
-  #hojas img+img{border-left:1px solid #0003}
-  @keyframes hoja{from{opacity:.3;transform:translateX(10px)}}
+:root{--fondo:#f4f2ee;--panel:#fff;--texto:#22201d;--suave:#76706a;--borde:#e5e0d8;--acento:#c2620e;--acento-2:#e8892f;--lateral:#1d1a17;--sombra:0 6px 24px #2a1c0c14;--radio:14px}
+:root[data-tema=oscuro]{--fondo:#131211;--panel:#1e1c1a;--texto:#ece8e1;--suave:#9c958c;--borde:#322e2a;--lateral:#0c0b0a;--sombra:0 6px 24px #0006}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--fondo);color:var(--texto);display:grid;grid-template-columns:250px 1fr;height:100vh;overflow:hidden;transition:background .3s,color .3s}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--borde);background:var(--panel);border-radius:9px;padding:6px 11px;transition:transform .12s,background .2s,border-color .2s,box-shadow .2s}
+button:hover:not(:disabled){border-color:var(--acento);transform:translateY(-1px)}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.45;cursor:default}
+button.primario{background:linear-gradient(135deg,var(--acento),var(--acento-2));border-color:transparent;color:#fff;font-weight:600}
+input,select,textarea{background:var(--panel);border:1px solid var(--borde);border-radius:9px;padding:6px 10px;outline:0}
+input:focus,select:focus,textarea:focus{border-color:var(--acento);box-shadow:0 0 0 3px #c2620e33}
+:focus-visible{outline:2px solid var(--acento);outline-offset:2px}
+svg.i{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-3px}
+
+aside{background:var(--lateral);color:#d9d2c8;display:flex;flex-direction:column;padding:16px 12px;gap:4px;min-height:0}
+.marca{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;font-family:Georgia,serif;color:#fff;padding:2px 8px 14px}
+.marca i{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--acento),var(--acento-2));display:grid;place-items:center;font-style:normal}
+.marca small{font:600 11px system-ui;color:#8d857a;margin-left:auto}
+aside button{background:transparent;border:0;color:inherit;text-align:left;display:flex;gap:10px;align-items:center;width:100%}
+aside button:hover:not(:disabled){background:#ffffff14;transform:translateX(3px)}
+aside button.activo{background:#c2620e40;color:#fff;box-shadow:inset 3px 0 0 var(--acento-2)}
+aside button span.n{margin-left:auto;font-size:11px;background:#ffffff1a;border-radius:20px;padding:0 7px}
+aside h4{margin:14px 8px 4px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:#7d766c}
+#carpetas{flex:1;overflow:auto;min-height:60px}
+#carpetas button{font-size:12.5px}
+#carpetas b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+aside select{background:#ffffff10;border-color:#ffffff1f;color:inherit;margin:4px 0}
+aside select option{color:#222}
+aside button#actualizar.nueva{background:linear-gradient(135deg,var(--acento),var(--acento-2));color:#fff;font-weight:600;animation:latido 2s ease-in-out infinite}
+@keyframes latido{50%{box-shadow:0 0 0 5px #c2620e33}}
+
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.barra{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--borde)}
+.buscador{flex:1;min-width:220px;position:relative}
+.buscador input{width:100%;padding:9px 70px 9px 36px;border-radius:12px}
+.buscador svg{position:absolute;left:12px;top:11px;color:var(--suave)}
+.buscador kbd{position:absolute;right:10px;top:8px;font-size:11px;border:1px solid var(--borde);border-radius:6px;padding:1px 6px;color:var(--suave)}
+.fichas{display:flex;gap:4px}
+.fichas button{border-radius:20px;padding:4px 12px}
+.fichas button.activo{background:var(--texto);color:var(--fondo);border-color:var(--texto)}
+#contenido{flex:1;overflow:auto;padding:18px 22px 40px}
+#titular{margin:0 0 2px;font:700 22px Georgia,serif}
+#aviso{margin:0 0 16px;color:var(--suave)}
+#rejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(216px,1fr));gap:24px}
+.doc{background:var(--panel);border:1px solid var(--borde);border-radius:var(--radio);box-shadow:var(--sombra);overflow:hidden;display:flex;flex-direction:column;animation:subir .4s both;transition:transform .2s,box-shadow .2s,border-color .2s}
+.doc:hover{transform:translateY(-5px);box-shadow:0 14px 34px #2a1c0c2b;border-color:var(--acento)}
+.mini{aspect-ratio:3/4;background:radial-gradient(120% 90% at 50% 0,#c2620e24,transparent 70%),var(--fondo);position:relative;overflow:hidden;cursor:pointer;border-bottom:1px solid var(--borde)}
+.mini img{width:100%;height:100%;object-fit:contain;object-position:bottom;padding:18px 20px 0;opacity:0;transform-origin:bottom center;filter:drop-shadow(0 4px 12px #0000003d);transition:opacity .4s,transform .35s cubic-bezier(.2,.8,.3,1.2)}
+.mini img.lista{opacity:1}
+.doc:hover .mini img{transform:scale(1.06) rotate(-1.2deg)}
+.mini.cargando{background:linear-gradient(100deg,var(--fondo) 30%,var(--borde) 50%,var(--fondo) 70%) 0 0/300% 100%;animation:brillo 1.2s linear infinite}
+.estrella{position:absolute;top:8px;right:8px;padding:4px 7px;opacity:0;z-index:1}
+.doc:hover .estrella,.estrella.si,.estrella:focus-visible{opacity:1}
+.estrella.si{color:var(--acento-2)}.estrella.si svg{fill:currentColor}
+.datos{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.datos .t{font-weight:600;font-family:Georgia,serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.datos .m{font-size:11.5px;color:var(--suave)}
+.sellos{display:flex;gap:4px;flex-wrap:wrap}
+.sellos span{font-size:10.5px;border-radius:20px;padding:1px 8px;background:#c2620e22;color:var(--acento)}
+.acciones{display:flex;gap:6px;margin-top:auto}
+.acciones button{flex:1;padding:5px 0}
+.acciones button.mas{flex:0 0 36px}
+#rejilla.enlista{grid-template-columns:1fr;gap:8px}
+.enlista .doc{flex-direction:row;align-items:center}
+.enlista .doc:hover{transform:translateX(4px)}
+.enlista .mini{width:52px;aspect-ratio:3/4;flex:none}
+.enlista .mini img{padding:3px;object-position:center}.enlista .estrella{display:none}
+.enlista .datos{flex-direction:row;align-items:center;gap:14px}
+.enlista .datos .t{flex:1}.enlista .acciones{margin:0;width:220px}
+.resultado{grid-column:1/-1;background:var(--panel);border:1px solid var(--borde);border-radius:11px;padding:10px 14px;text-align:left;animation:subir .3s both}
+.resultado small{display:block;color:var(--suave)}
+mark{background:#f7c35c80;color:inherit;border-radius:3px}
+.separador{grid-column:1/-1;margin:14px 0 0;font:700 15px Georgia,serif}
+
+#menu{position:fixed;z-index:50;background:var(--panel);border:1px solid var(--borde);border-radius:11px;box-shadow:0 12px 40px #0004;padding:5px;min-width:210px;display:none;animation:aparecer .14s ease-out;transform-origin:top right}
+#menu button{display:flex;gap:9px;width:100%;border:0;text-align:left;align-items:center}
+dialog{border:1px solid var(--borde);border-radius:var(--radio);background:var(--panel);color:var(--texto);padding:18px;box-shadow:0 30px 80px #0006}
+dialog::backdrop{background:#0d0a07a0;backdrop-filter:blur(4px)}
+dialog[open]{animation:aparecer .22s cubic-bezier(.2,.9,.3,1.2)}
+.pie{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+#texto{width:min(760px,92vw)}
+#txt{width:100%;height:55vh;font:13px ui-monospace,monospace}
+#paleta{width:min(620px,92vw);padding:8px;margin-top:12vh}
+#pq{width:100%;border:0;box-shadow:none;font-size:17px}
+#pr{max-height:50vh;overflow:auto}
+#pr button{display:block;width:100%;text-align:left;border:0;background:transparent}
+#pr button.sel{background:#c2620e26}
+#pr small{color:var(--suave);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#notas{width:min(560px,92vw);max-height:80vh}
+#notas h3{font:700 17px Georgia,serif;margin:18px 0 4px;color:var(--acento)}
+#notas h4{margin:10px 0 2px}#notas ul{margin:0;padding-left:20px}
+#toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:60}
+.toast{background:#211d19;color:#fff;border-radius:11px;padding:11px 16px;max-width:380px;box-shadow:0 10px 30px #0006;border-left:4px solid var(--acento-2);animation:entrar .3s both;transition:opacity .4s,transform .4s;overflow-wrap:anywhere}
+.toast.error{border-left-color:#e5484d}.toast.fuera{opacity:0;transform:translateX(40px)}
+
+#libro,#editor{width:100vw;height:100vh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;padding:0;background:#24211e;color:#eee7dc}
+#libro[open],#editor[open]{display:flex;flex-direction:column}
+#libro button,#editor button,#libro input,#editor input,#editor select{background:#ffffff10;border-color:#ffffff24;color:inherit}
+.cinta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;background:#161412;border-bottom:1px solid #ffffff17}
+.cinta b{font-family:Georgia,serif;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}
+#hojas{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;padding:12px;cursor:pointer;overflow:auto;perspective:1800px}
+#hojas img{max-height:100%;max-width:50%;min-width:0;object-fit:contain;background:#fff;box-shadow:0 8px 30px #0008;animation:hoja .38s ease-out;transform-origin:left center}
+#hojas img:only-child{max-width:100%}
+#hojas img+img{border-left:1px solid #0003}
+#hojas.zoom{display:block;text-align:center;cursor:zoom-out}
+#hojas.zoom img{max-height:none;max-width:none;width:70%;display:block;margin:0 auto 12px}
+#progreso{height:3px;background:linear-gradient(90deg,var(--acento),var(--acento-2));transition:width .3s}
+
+.pestanas{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.sep{width:1px;align-self:stretch;background:#ffffff24;margin:0 3px}
+#editor .cinta button.activo{background:var(--acento);border-color:transparent;color:#fff}
+#editor input[type=color]{width:38px;height:32px;padding:2px}
+#editor input[type=range]{width:80px;padding:0}
+#editor select option{color:#222}
+.mesa{flex:1;min-height:0;display:flex}
+#tiras{width:150px;overflow:auto;padding:10px;background:#1b1917;display:flex;flex-direction:column;gap:10px;flex:none}
+.tira{border:2px solid transparent;border-radius:8px;padding:3px;text-align:center;font-size:11px;cursor:grab;transition:border-color .2s,transform .2s;animation:aparecer .25s both}
+.tira:hover{transform:scale(1.04)}.tira img{width:100%;background:#fff;display:block;border-radius:3px;min-height:60px}
+.tira.sel{border-color:var(--acento-2);background:#c2620e26}.tira.sobre{border-style:dashed;border-color:#fff}
+#lienzo{flex:1;overflow:auto;display:flex;padding:24px}
+#hoja{position:relative;margin:auto;flex:none;box-shadow:0 10px 40px #000a;background:#fff;animation:aparecer .2s}
+#hoja img{width:100%;height:100%;display:block;user-select:none;pointer-events:none}
+#capa{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#capa text{user-select:none;white-space:pre}
+.marco{fill:none;stroke:#2f7df6;stroke-dasharray:4 3;pointer-events:none;vector-effect:non-scaling-stroke}
+.asa{fill:#fff;stroke:#2f7df6;cursor:nwse-resize;vector-effect:non-scaling-stroke}
+#escribir{position:absolute;background:#fffdf5;color:#111;border:1px dashed #2f7df6;border-radius:2px;padding:0;margin:0;resize:both;overflow:hidden;line-height:1.2;min-width:120px;z-index:2}
+#modal{width:min(520px,92vw)}
+#modal label{display:block;margin:8px 0}#modal label input:not([type=checkbox]),#modal label select{width:100%}
+#modal .campos{max-height:55vh;overflow:auto;padding:2px}
+#firma{width:100%;height:180px;background:#fff;border:1px dashed var(--borde);border-radius:10px;touch-action:none;cursor:crosshair}
+
+@keyframes subir{from{opacity:0;transform:translateY(14px)}}
+@keyframes aparecer{from{opacity:0;transform:scale(.95)}}
+@keyframes entrar{from{opacity:0;transform:translateX(40px)}}
+@keyframes brillo{to{background-position:-300% 0}}
+@keyframes hoja{from{opacity:.2;transform:rotateY(-18deg)}}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{flex-direction:row;overflow:auto;padding:8px}aside h4,#carpetas,.marca small{display:none}.marca{padding:0 8px}aside button{width:auto;white-space:nowrap}#tiras{width:96px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script src="/tailwind.js"></script>
 </head>
-<body class="bg-stone-100 text-stone-800">
-<header class="sticky top-0 bg-stone-900 text-amber-100 p-4 flex flex-wrap gap-3 items-center">
-  <h1 class="text-xl font-serif font-bold mr-auto">Mis PDF</h1>
-  <input id="q" placeholder="Buscar…" class="rounded bg-white text-stone-900 px-3 py-1">
-  <select id="formato" class="rounded bg-white text-stone-900 px-2 py-1">
-    <option value="media">Media carta 13 pt</option><option value="carta">Carta 12 pt</option>
-  </select>
-  <button id="salir" class="border border-amber-100 rounded px-3 py-1">Cerrar visor</button>
-</header>
-<p id="aviso" class="px-4 pt-3 text-sm"></p>
-<main id="lista" class="p-4 max-w-5xl mx-auto space-y-3"></main>
-<dialog id="editor" class="m-auto w-11/12 max-w-3xl rounded-lg p-4">
-  <h2 class="font-bold mb-2">Texto (pega aquí lo revisado por la IA)</h2>
-  <textarea id="txt" class="w-full h-96 border rounded p-2 text-sm font-mono"></textarea>
-  <div class="flex gap-2 justify-end mt-2">
-    <button id="copiar" class="border rounded px-3 py-1">Copiar texto</button>
-    <button id="guardar" class="bg-amber-700 text-white rounded px-3 py-1">Guardar como revisado</button>
-    <button onclick="editor.close()" class="border rounded px-3 py-1">Cerrar</button>
+<body>
+<aside>
+  <div class="marca"><i>▤</i> Mis PDF <small id="version"></small></div>
+  <nav id="vistas"></nav>
+  <h4>Carpetas</h4>
+  <div id="carpetas"></div>
+  <h4>PDF desde texto</h4>
+  <select id="formato" aria-label="Formato del PDF nuevo"><option value="media">Media carta 13 pt</option><option value="carta">Carta 12 pt</option></select>
+  <button id="tema"></button>
+  <button id="ver-notas"></button>
+  <button id="actualizar"></button>
+  <button id="salir"></button>
+</aside>
+<main>
+  <div class="barra">
+    <div class="buscador"><span id="lupa"></span><input id="q" placeholder="Buscar por nombre, carpeta o dentro del texto…" autocomplete="off"><kbd>Ctrl K</kbd></div>
+    <div class="fichas" id="filtros"></div>
+    <select id="orden" aria-label="Ordenar"><option value="fecha">Más recientes</option><option value="nombre">Nombre A–Z</option><option value="tamano">Más grandes</option></select>
+    <button id="modo" title="Cambiar entre cuadrícula y lista"></button>
+    <button id="recargar" title="Volver a buscar PDF en el equipo"></button>
+  </div>
+  <div id="contenido">
+    <h1 id="titular">Biblioteca</h1>
+    <p id="aviso"></p>
+    <div id="rejilla"></div>
+    <div class="pie" style="justify-content:center"><button id="masdocs" hidden>Mostrar más</button></div>
+  </div>
+</main>
+
+<div id="menu" role="menu"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<dialog id="paleta"><input id="pq" placeholder="Abrir un PDF o ejecutar una acción…" autocomplete="off"><div id="pr"></div></dialog>
+<dialog id="notas"><div id="cuerpo-notas"></div><div class="pie"><button onclick="notas.close()" class="primario">Entendido</button></div></dialog>
+<dialog id="texto">
+  <h3 style="margin-top:0">Texto (pega aquí lo revisado por la IA)</h3>
+  <textarea id="txt"></textarea>
+  <div class="pie">
+    <button id="copiar">Copiar texto</button>
+    <button id="guardar" class="primario">Guardar como revisado</button>
+    <button onclick="texto.close()">Cerrar</button>
   </div>
 </dialog>
-<dialog id="libro" class="text-amber-100">
-  <div class="flex flex-wrap gap-3 items-center p-2 bg-stone-900">
-    <b id="titulo" class="font-serif mr-auto"></b>
-    <button id="atras" class="border rounded px-3 py-1">◀</button>
-    <label>Pág. <input id="num" type="number" min="1" class="w-20 rounded bg-white text-stone-900 px-2"> <span id="total"></span></label>
-    <button id="adelante" class="border rounded px-3 py-1">▶</button>
-    <a id="original" target="_blank" class="underline">Abrir PDF</a>
-    <button onclick="libro.close()" class="border rounded px-3 py-1">Cerrar</button>
+
+<dialog id="libro">
+  <div class="cinta">
+    <b id="titulo"></b>
+    <button id="atras" title="Anterior">◀</button>
+    <label>Pág. <input id="num" type="number" min="1" style="width:74px"> <span id="total"></span></label>
+    <button id="adelante" title="Siguiente">▶</button>
+    <button id="lupa-libro">Ampliar</button>
+    <button id="editar-libro">Editar PDF</button>
+    <a id="original" target="_blank" style="color:inherit">Abrir PDF</a>
+    <button onclick="libro.close()">Cerrar</button>
   </div>
+  <div id="progreso"></div>
   <div id="hojas"></div>
 </dialog>
+
+<dialog id="editor">
+  <div class="cinta"><b id="e-titulo"></b><div class="pestanas" id="e-archivo"></div></div>
+  <div class="cinta"><div class="pestanas" id="e-herr"></div></div>
+  <div class="cinta"><div class="pestanas" id="e-pag"></div></div>
+  <div class="mesa"><div id="tiras"></div><div id="lienzo"><div id="hoja"><img id="e-img" alt="Página"><svg id="capa" xmlns="http://www.w3.org/2000/svg"></svg></div></div></div>
+  <dialog id="modal"></dialog>
+</dialog>
+
+<script src="/pdf-lib.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-let docs = [], actual;
-const abiertas = new Set();
-const el = (tag, cls, txt) => Object.assign(document.createElement(tag), {className: cls, textContent: txt ?? ''});
+const el = (tag, props = {}, ...hijos) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...hijos.filter(h => h != null && h !== false));
+  return e;
+};
+const TRAZOS = {
+  libros:'M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h13', estrella:'M12 3l2.7 5.6 6.1.8-4.5 4.2 1.2 6L12 16.700l-5.500 2.900 1.200-6L3.200 9.400l6.100-.8z',
+  reloj:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-14v5l3 2', lapiz:'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3', carpeta:'M3 6h6l2 2h10v11H3z',
+  lupa:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zm5-2l5 5', luna:'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z', brillo:'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l3 3m6 6l3 3M18 6l-3 3M9 15l-3 3',
+  salir:'M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10', cuadros:'M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z', filas:'M4 6h16M4 12h16M4 18h16',
+  girar:'M20 12a8 8 0 1 1-3-6l3 2m0-5v5h-5', puntos:'M6 12h.01M12 12h.01M18 12h.01', ojo:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  texto:'M5 5h14M12 5v14', bajar:'M12 4v11m-5-5l5 5 5-5M5 20h14', hoja:'M6 3h8l4 4v14H6zM14 3v4h4'
+};
+const icono = n => { const s = el('span'); s.innerHTML = `<svg class="i" viewBox="0 0 24 24"><path d="${TRAZOS[n]}"/></svg>`; return s.firstChild; };
+const guardado = (k, v) => v === undefined ? JSON.parse(localStorage.getItem(k) || 'null') : localStorage.setItem(k, JSON.stringify(v));
 
+function toast(msg, error) {
+  const t = el('div', {className: 'toast' + (error ? ' error' : ''), textContent: msg});
+  // Los avisos se muestran dentro del diálogo abierto para que no queden tapados.
+  const abiertos = document.querySelectorAll('dialog[open]');
+  (abiertos.length ? abiertos[abiertos.length - 1] : document.body).append($('toasts'));
+  $('toasts').append(t);
+  setTimeout(() => { t.classList.add('fuera'); setTimeout(() => t.remove(), 400); }, error ? 7000 : 3500);
+}
 async function api(url, body) {
   const r = await fetch(url, body && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   const d = await r.json();
-  if (!r.ok) { $('aviso').textContent = '⚠ ' + d.error; alert(d.error); throw d.error; }
+  if (!r.ok) { toast(d.error, true); throw new Error(d.error); }
   return d;
 }
+
+// ---------- Biblioteca ----------
+let docs = [], vista = 'todos', filtro = 'todo', limite = 60, hallados = [];
+let favoritos = new Set(guardado('favoritos') || []);
+let recientes = guardado('recientes') || [];
+const nombreCarpeta = c => (c || '').split(/[\\/]/).filter(Boolean).pop() || c;
+const nuevaFecha = d => new Date(d.fecha * 1000).toLocaleDateString('es');
+
 async function cargar() {
   $('aviso').textContent = 'Buscando PDF en tu equipo…';
+  $('rejilla').replaceChildren(...Array.from({length: 8}, () => el('div', {className: 'doc'}, el('div', {className: 'mini cargando'}))));
   docs = await api('/lista');
-  $('aviso').textContent = `${docs.length} PDF encontrados.`;
   pintar();
 }
+function marcarReciente(d) {
+  recientes = [d.ruta, ...recientes.filter(r => r !== d.ruta)].slice(0, 30);
+  guardado('recientes', recientes);
+}
+function seleccion() {
+  const q = $('q').value.trim().toLowerCase();
+  let l = docs.filter(d => d.ruta.toLowerCase().includes(q));
+  if (vista === 'favoritos') l = l.filter(d => favoritos.has(d.ruta));
+  else if (vista === 'recientes') l = l.filter(d => recientes.includes(d.ruta));
+  else if (vista === 'editados') l = l.filter(d => d.editado || d.salida);
+  else if (vista.startsWith('c:')) l = l.filter(d => d.carpeta === vista.slice(2));
+  if (filtro !== 'todo') l = l.filter(d => d[filtro]);
+  const orden = $('orden').value;
+  if (vista === 'recientes') return l.sort((a, b) => recientes.indexOf(a.ruta) - recientes.indexOf(b.ruta));
+  return l.sort((a, b) => orden === 'nombre' ? a.titulo.localeCompare(b.titulo, 'es') : orden === 'tamano' ? b.mb - a.mb : b.fecha - a.fecha);
+}
+function lateral() {
+  const nav = (id, ic, txt, n) => el('button', {className: vista === id ? 'activo' : '', onclick: () => { vista = id; limite = 60; pintar(); }},
+    icono(ic), el('b', {textContent: txt, title: id.slice(2) || txt}), el('span', {className: 'n', textContent: n}));
+  $('vistas').replaceChildren(
+    nav('todos', 'libros', 'Biblioteca', docs.length),
+    nav('favoritos', 'estrella', 'Favoritos', docs.filter(d => favoritos.has(d.ruta)).length),
+    nav('recientes', 'reloj', 'Recientes', docs.filter(d => recientes.includes(d.ruta)).length),
+    nav('editados', 'lapiz', 'Mis versiones', docs.filter(d => d.editado || d.salida).length));
+  const g = {};
+  docs.forEach(d => g[d.carpeta] = (g[d.carpeta] || 0) + 1);
+  $('carpetas').replaceChildren(...Object.keys(g).sort().map(c => nav('c:' + c, 'carpeta', nombreCarpeta(c), g[c])));
+  $('filtros').replaceChildren(...[['todo', 'Todos'], ['texto', 'Con texto'], ['revisado', 'Revisados'], ['editado', 'Editados']].map(([id, txt]) =>
+    el('button', {textContent: txt, className: filtro === id ? 'activo' : '', onclick: () => { filtro = id; limite = 60; pintar(); }})));
+}
+// Las miniaturas se piden de a pocas y solo cuando se ven.
+const cola = []; let cargando = 0;
+function siguiente() {
+  while (cargando < 3 && cola.length) {
+    const img = cola.shift();
+    if (!img.isConnected) continue;
+    cargando++;
+    img.onload = () => { img.classList.add('lista'); img.parentNode.classList.remove('cargando'); cargando--; siguiente(); };
+    img.onerror = () => { img.parentNode.classList.remove('cargando'); img.remove(); cargando--; siguiente(); };
+    img.src = img.dataset.src;
+  }
+}
+const visor = new IntersectionObserver(es => { es.filter(e => e.isIntersecting).forEach(e => { visor.unobserve(e.target); cola.push(e.target); }); siguiente(); }, {rootMargin: '200px'});
 
-function boton(txt, fn) {
-  const b = el('button', 'border border-stone-300 rounded px-2 py-1 text-sm hover:bg-amber-100', txt);
-  b.onclick = async () => { b.disabled = true; try { await fn(); } finally { b.disabled = false; } };
-  return b;
+function tarjeta(d, i) {
+  const img = el('img', {alt: ''});
+  img.dataset.src = `/portada?ruta=${encodeURIComponent(d.ruta)}&v=${d.fecha}`;
+  const fav = el('button', {className: 'estrella' + (favoritos.has(d.ruta) ? ' si' : ''), title: 'Favorito', onclick: e => {
+    e.stopPropagation();
+    favoritos.has(d.ruta) ? favoritos.delete(d.ruta) : favoritos.add(d.ruta);
+    guardado('favoritos', [...favoritos]); pintar();
+  }}, icono('estrella'));
+  const mini = el('div', {className: 'mini cargando', onclick: () => leer(d, 0)}, img, fav);
+  visor.observe(img);
+  const sellos = el('div', {className: 'sellos'}, ...[['texto', 'texto'], ['revisado', 'revisado'], ['salida', 'PDF nuevo'], ['editado', 'editado']]
+    .filter(([k]) => d[k]).map(([, t]) => el('span', {textContent: t})));
+  const mas = el('button', {className: 'mas', title: 'Más acciones', onclick: e => { e.stopPropagation(); menu(e.currentTarget, acciones(d)); }}, icono('puntos'));
+  const card = el('article', {className: 'doc'}, mini, el('div', {className: 'datos'},
+    el('div', {className: 't', textContent: d.titulo, title: d.ruta}),
+    el('div', {className: 'm', textContent: `${d.mb} MB · ${nuevaFecha(d)}`}), sellos,
+    el('div', {className: 'acciones'}, el('button', {textContent: 'Leer', onclick: () => leer(d, 0)}),
+      el('button', {textContent: 'Editar', className: 'primario', onclick: () => abrirEditor(d)}), mas)));
+  card.style.animationDelay = Math.min(i, 16) * 25 + 'ms';
+  card.oncontextmenu = e => { e.preventDefault(); menu({getBoundingClientRect: () => ({right: e.clientX + 210, bottom: e.clientY})}, acciones(d)); };
+  return card;
+}
+function resaltar(txt, q) {
+  const i = txt.toLowerCase().indexOf(q.toLowerCase());
+  return i < 0 ? [txt] : [txt.slice(0, i), el('mark', {textContent: txt.slice(i, i + q.length)}), txt.slice(i + q.length)];
 }
 function pintar() {
-  const q = $('q').value.toLowerCase(), grupos = {};
-  docs.filter(d => d.ruta.toLowerCase().includes(q)).forEach(d => (grupos[d.carpeta] ??= []).push(d));
-  $('lista').replaceChildren(...Object.entries(grupos).map(([carpeta, items]) => {
-    const g = el('details', 'bg-white rounded-lg shadow p-3'); g.open = q !== '' || abiertas.has(carpeta);
-    g.ontoggle = () => g.open ? abiertas.add(carpeta) : abiertas.delete(carpeta);
-    g.append(el('summary', 'font-semibold cursor-pointer break-all', `${carpeta} (${items.length})`));
-    items.forEach(d => g.append(fila(d)));
-    return g;
-  }));
+  lateral();
+  const l = seleccion(), q = $('q').value.trim();
+  $('titular').textContent = vista.startsWith('c:') ? nombreCarpeta(vista.slice(2)) : {todos: 'Biblioteca', favoritos: 'Favoritos', recientes: 'Recientes', editados: 'Mis versiones'}[vista];
+  $('aviso').textContent = (vista.startsWith('c:') ? vista.slice(2) + ' · ' : '') + `${l.length} PDF`;
+  const hijos = l.slice(0, limite).map(tarjeta);
+  if (!l.length) hijos.push(el('p', {textContent: q ? 'Ningún nombre coincide con la búsqueda.' : 'No hay PDF en esta vista.'}));
+  if (q && hallados.length) {
+    hijos.push(el('h3', {className: 'separador', textContent: 'Encontrado dentro del texto'}));
+    hallados.forEach(h => {
+      const d = docs.find(x => x.ruta === h.ruta);
+      if (d) hijos.push(el('button', {className: 'resultado', onclick: () => editarTexto(d)},
+        el('strong', {textContent: d.titulo}), el('small', {}, ...resaltar(h.trozo, q))));
+    });
+  }
+  cola.length = 0;
+  $('rejilla').replaceChildren(...hijos);
+  $('masdocs').hidden = l.length <= limite;
 }
-function fila(d) {
-  const f = el('div', 'flex flex-wrap gap-2 items-center border-t mt-2 pt-2');
-  const info = el('div', 'mr-auto');
-  info.append(el('div', 'font-serif', d.titulo), el('div', 'text-xs text-stone-500',
-    `${d.mb} MB · ${new Date(d.fecha * 1000).toLocaleDateString('es')}` +
-    (d.texto ? ' · texto ✓' : '') + (d.revisado ? ' · revisado ✓' : '') + (d.salida ? ' · PDF ✓' : '')));
-  const ruta = encodeURIComponent(d.ruta);
-  const hacer = async (url, extra) => { Object.assign(d, await api(url, {ruta: d.ruta, ...extra})); pintar(); };
-  f.append(info, boton('Leer', () => leer(d, false)),
-    boton('1. A texto', () => !d.texto || confirm('¿Volver a extraer el texto?') ? hacer('/extraer') : null));
-  if (d.texto || d.revisado) f.append(
-    boton('2. Pedir revisión', async () => {
-      const {encargo} = await api('/texto?ruta=' + ruta);
+let espera;
+$('q').oninput = () => {
+  limite = 60; hallados = []; pintar();
+  clearTimeout(espera);
+  const q = $('q').value.trim();
+  if (q.length >= 3) espera = setTimeout(async () => {
+    const r = await api('/buscar?q=' + encodeURIComponent(q));
+    if ($('q').value.trim() === q) { hallados = r; pintar(); }
+  }, 300);
+};
+
+// ---------- Acciones de cada documento ----------
+async function hacer(d, url, extra, listo) {
+  toast('Trabajando en «' + d.titulo + '»…');
+  Object.assign(d, await api(url, {ruta: d.ruta, ...extra}));
+  toast(listo); pintar();
+}
+async function editarTexto(d) {
+  const r = await api('/texto?ruta=' + encodeURIComponent(d.ruta));
+  $('txt').value = r.texto;
+  $('guardar').onclick = async () => { Object.assign(d, await api('/guardar', {ruta: d.ruta, texto: $('txt').value})); $('texto').close(); toast('Texto guardado como revisado.'); pintar(); };
+  $('texto').showModal();
+}
+const bajar = (url, nombre) => el('a', {href: url, download: nombre}).click();
+function acciones(d) {
+  const q = 'ruta=' + encodeURIComponent(d.ruta);
+  return [
+    ['ojo', 'Leer como libro', () => leer(d, 0)],
+    ['lapiz', 'Editar PDF', () => abrirEditor(d)],
+    d.editado && ['ojo', 'Leer versión editada', () => leer(d, 2)],
+    d.editado && ['lapiz', 'Seguir editando mi versión', () => abrirEditor(d, 2)],
+    d.editado && ['bajar', 'Descargar versión editada', () => bajar(`/pdf?${q}&nuevo=2`, d.titulo + ' (editado).pdf')],
+    ['texto', '1. Extraer texto', () => (!d.texto || confirm('¿Volver a extraer el texto?')) && hacer(d, '/extraer', {}, 'Texto extraído.')],
+    (d.texto || d.revisado) && ['brillo', '2. Pedir revisión a una IA', async () => {
+      const {encargo} = await api('/texto?' + q);
       await navigator.clipboard.writeText(encargo);
-      $('aviso').textContent = 'Encargo copiado. Pégalo en Claude Code o Gemini.';
-    }),
-    boton('Editar', async () => { actual = d; $('txt').value = (await api('/texto?ruta=' + ruta)).texto; editor.showModal(); }),
-    boton('3. Crear PDF', () => hacer('/generar', {formato: $('formato').value})));
-  if (d.salida) f.append(boton('Leer nuevo', () => leer(d, true)));
-  return f;
+      toast('Encargo copiado. Pégalo en Claude Code o Gemini.');
+    }],
+    (d.texto || d.revisado) && ['texto', 'Editar el texto', () => editarTexto(d)],
+    (d.texto || d.revisado) && ['hoja', '3. Crear PDF desde el texto', () => hacer(d, '/generar', {formato: $('formato').value}, 'PDF nuevo creado.')],
+    d.salida && ['ojo', 'Leer PDF nuevo', () => leer(d, 1)],
+    ['bajar', 'Descargar original', () => bajar('/pdf?' + q, d.titulo + '.pdf')],
+  ].filter(Boolean);
 }
-// Lector tipo libro: portada sola y luego pliegos 2-3, 4-5…
+function menu(ancla, items) {
+  const m = $('menu');
+  m.replaceChildren(...items.map(([ic, txt, fn]) => el('button', {onclick: () => { m.style.display = 'none'; fn(); }}, icono(ic), txt)));
+  m.style.display = 'block';
+  const r = ancla.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(innerWidth - m.offsetWidth - 8, r.right - m.offsetWidth)) + 'px';
+  m.style.top = Math.max(8, Math.min(innerHeight - m.offsetHeight - 8, r.bottom + 4)) + 'px';
+}
+addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) $('menu').style.display = 'none'; });
+$('contenido').onscroll = () => $('menu').style.display = 'none';
+
+// ---------- Lector tipo libro ----------
 let lib;
 async function leer(d, nuevo) {
-  const q = `ruta=${encodeURIComponent(d.ruta)}&nuevo=${nuevo ? 1 : 0}`;
+  const q = `ruta=${encodeURIComponent(d.ruta)}&nuevo=${nuevo}`;
   const {total} = await api('/paginas?' + q);
-  const clave = 'pag:' + q;
-  lib = {q, total, clave, v: Date.now()};
+  marcarReciente(d);
+  lib = {d, q, total, clave: 'pag:' + q, v: Date.now()};
   $('titulo').textContent = d.titulo;
   $('total').textContent = '/ ' + total;
-  $('original').href = (nuevo ? '/salida?' : '/pdf?') + q;
-  libro.showModal();
-  ir(+localStorage.getItem(clave) || 1);
+  $('original').href = '/pdf?' + q;
+  $('hojas').classList.remove('zoom');
+  $('libro').showModal();
+  ir(+localStorage.getItem(lib.clave) || 1);
 }
-const doble = () => innerWidth > innerHeight;
-const url = n => `/pagina?${lib.q}&n=${n}&v=${lib.v}`;
+const doble = () => innerWidth > innerHeight && !$('hojas').classList.contains('zoom');
+const urlPagina = n => `/pagina?${lib.q}&n=${n}&v=${lib.v}`;
 function ir(n) {
   n = Math.min(Math.max(n || 1, 1), lib.total);
   if (doble() && n > 1) n -= n % 2;
   lib.n = n;
-  const vista = doble() && n > 1 && n < lib.total ? [n, n + 1] : [n];
-  $('hojas').replaceChildren(...vista.map(p => Object.assign(new Image(), {src: url(p), alt: 'Página ' + p})));
+  const ver = doble() && n > 1 && n < lib.total ? [n, n + 1] : [n];
+  $('hojas').replaceChildren(...ver.map(p => el('img', {src: urlPagina(p), alt: 'Página ' + p})));
   $('num').value = n;
+  $('progreso').style.width = ver.at(-1) / lib.total * 100 + '%';
   localStorage.setItem(lib.clave, n);
-  const sig = vista.at(-1);
-  [sig + 1, sig + 2].filter(p => p <= lib.total).forEach(p => new Image().src = url(p));
+  const sig = ver.at(-1);
+  [sig + 1, sig + 2].filter(p => p <= lib.total).forEach(p => new Image().src = urlPagina(p));
 }
 const pasar = s => ir(doble() ? (s > 0 ? (lib.n === 1 ? 2 : lib.n + 2) : lib.n - 2) : lib.n + s);
 $('atras').onclick = () => pasar(-1);
 $('adelante').onclick = () => pasar(1);
 $('num').onchange = () => ir(+$('num').value);
-$('hojas').onclick = e => pasar(e.clientX < innerWidth / 2 ? -1 : 1);
-addEventListener('keydown', e => {
-  if (!libro.open || e.target === $('num')) return;
-  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); pasar(1); }
-  if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); pasar(-1); }
-});
-addEventListener('resize', () => libro.open && ir(lib.n));
+$('hojas').onclick = e => $('hojas').classList.contains('zoom') ? zoom() : pasar(e.clientX < innerWidth / 2 ? -1 : 1);
+const zoom = () => { $('hojas').classList.toggle('zoom'); ir(lib.n); };
+$('lupa-libro').onclick = zoom;
+$('editar-libro').onclick = () => { $('libro').close(); abrirEditor(lib.d); };
+$('libro').onclose = () => pintar();
+addEventListener('resize', () => $('libro').open && ir(lib.n));
+
+// ---------- Paleta de comandos (Ctrl+K) ----------
+let psel = 0, popciones = [];
+function paleta() {
+  if ($('paleta').open) return $('paleta').close();
+  if (document.querySelector('dialog[open]')) return;
+  $('pq').value = ''; psel = 0; pintarPaleta(); $('paleta').showModal();
+}
+function pintarPaleta() {
+  const q = $('pq').value.toLowerCase();
+  const fijas = [['Cambiar tema claro/oscuro', '', () => $('tema').click()], ['Ver novedades', '', verNotas], ['Buscar de nuevo en el equipo', '', cargar]];
+  popciones = [...fijas, ...docs.flatMap(d => [[d.titulo, 'Leer · ' + d.ruta, () => leer(d, 0)], ['Editar: ' + d.titulo, 'Editor · ' + d.ruta, () => abrirEditor(d)]])]
+    .filter(([t, s]) => q.split(/\s+/).every(p => (t + ' ' + s).toLowerCase().includes(p))).slice(0, 30);
+  psel = Math.min(psel, popciones.length - 1); psel = Math.max(psel, 0);
+  $('pr').replaceChildren(...popciones.map(([t, s, fn], i) => el('button', {className: i === psel ? 'sel' : '', onclick: () => { $('paleta').close(); fn(); }},
+    t, el('small', {textContent: s}))));
+  $('pr').children[psel]?.scrollIntoView({block: 'nearest'});
+}
+$('pq').oninput = () => { psel = 0; pintarPaleta(); };
+$('pq').onkeydown = e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); psel += e.key === 'ArrowDown' ? 1 : -1; pintarPaleta(); }
+  if (e.key === 'Enter') { e.preventDefault(); $('pr').children[psel]?.click(); }
+};
+
+// ---------- Novedades ----------
+let novedades;
+function verNotas() {
+  const hijos = []; let lista;
+  for (const l of novedades.notas.split('\n')) {
+    const limpio = l.replace(/[*`]/g, '');
+    if (l.startsWith('## ')) { hijos.push(el('h3', {textContent: limpio.slice(3)})); lista = null; }
+    else if (l.startsWith('- ')) { if (!lista) hijos.push(lista = el('ul')); lista.append(el('li', {textContent: limpio.slice(2)})); }
+    else if (l.startsWith('  ') && lista) lista.lastChild.append(' ' + limpio.trim());
+    else if (l.startsWith('**')) { hijos.push(el('h4', {textContent: limpio})); lista = null; }
+  }
+  $('cuerpo-notas').replaceChildren(...hijos);
+  $('notas').showModal();
+  $('notas').scrollTop = 0;
+}
+
+// ---------- Actualizaciones ----------
+let version;
+function botonActualizar(txt, nueva) {
+  $('actualizar').replaceChildren(icono('bajar'), txt);
+  $('actualizar').classList.toggle('nueva', !!nueva);
+}
+async function buscarActualizacion(avisar) {
+  try {
+    const r = await fetch('/actualizacion'), d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    version = d;
+    botonActualizar(d.hay ? 'Actualizar a v' + d.ultima : 'Buscar actualizaciones', d.hay);
+    if (avisar && !d.hay) toast('Ya tienes la versión más reciente (v' + d.actual + ').');
+  } catch (e) { if (avisar) toast(e.message, true); }
+}
+async function actualizar() {
+  if (!version?.hay) return buscarActualizacion(true);
+  // Sin instalador (p. ej. compilado desde el código) solo se puede descargar a mano.
+  if (!version.instalable) return window.open(version.pagina, '_blank');
+  if (!confirm(`¿Instalar la versión ${version.ultima}? El programa se reiniciará.`)) return;
+  $('actualizar').disabled = true;
+  botonActualizar('Descargando…', true);
+  try {
+    await api('/actualizar', {});
+    botonActualizar('Instalando…', true);
+    toast('Instalando. La página se recargará sola.');
+    const limite = Date.now() + 180000;
+    const esperar = async () => {
+      try { const d = await (await fetch('/novedades')).json(); if (d.version === version.ultima) return location.reload(); } catch {}
+      if (Date.now() < limite) return setTimeout(esperar, 1500);
+      toast('El programa no volvió a abrirse. Ábrelo de nuevo a mano.', true);
+    };
+    setTimeout(esperar, 2500);
+  } catch { $('actualizar').disabled = false; botonActualizar('Actualizar a v' + version.ultima, true); }
+}
+botonActualizar('Buscar actualizaciones');
+$('actualizar').onclick = actualizar;
+
+// ---------- Menú lateral y teclado ----------
+function tema(t) {
+  document.documentElement.dataset.tema = t; guardado('tema', t);
+  $('tema').replaceChildren(icono(t === 'oscuro' ? 'brillo' : 'luna'), t === 'oscuro' ? 'Tema claro' : 'Tema oscuro');
+}
+function modo(m) {
+  guardado('modo', m); $('rejilla').classList.toggle('enlista', m === 'lista');
+  $('modo').replaceChildren(icono(m === 'lista' ? 'cuadros' : 'filas'));
+}
+tema(guardado('tema') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'oscuro' : 'claro'));
+modo(guardado('modo') || 'cuadros');
+$('tema').onclick = () => tema(document.documentElement.dataset.tema === 'oscuro' ? 'claro' : 'oscuro');
+$('modo').onclick = () => modo(guardado('modo') === 'lista' ? 'cuadros' : 'lista');
+$('lupa').append(icono('lupa'));
+$('recargar').append(icono('girar'));
+$('recargar').onclick = cargar;
+$('ver-notas').append(icono('brillo'), 'Novedades');
+$('ver-notas').onclick = verNotas;
+$('salir').append(icono('salir'), 'Cerrar visor');
 $('salir').onclick = async () => {
   await api('/salir', {});
-  document.body.replaceChildren(el('p', 'p-8 text-lg', 'Visor cerrado. Ya puedes cerrar la pestaña.'));
+  document.body.style.display = 'block';
+  document.body.replaceChildren(el('p', {textContent: 'Visor cerrado. Ya puedes cerrar la pestaña.', style: 'padding:40px;font-size:18px'}));
 };
-$('q').oninput = pintar;
-$('copiar').onclick = () => navigator.clipboard.writeText($('txt').value);
-$('guardar').onclick = async () => {
-  Object.assign(actual, await api('/guardar', {ruta: actual.ruta, texto: $('txt').value}));
-  editor.close(); pintar();
-};
-cargar();
+$('orden').onchange = pintar;
+$('masdocs').onclick = () => { limite += 60; pintar(); };
+$('copiar').onclick = () => navigator.clipboard.writeText($('txt').value).then(() => toast('Texto copiado.'));
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); return paleta(); }
+  if ($('libro').open && e.target !== $('num')) {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); pasar(1); }
+    if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); pasar(-1); }
+  }
+});
+</script>
+<script src="/editor.js"></script>
+<script>
+(async () => {
+  await cargar();
+  novedades = await api('/novedades');
+  $('version').textContent = 'v' + novedades.version;
+  // Las notas del parche se muestran solas una vez por versión.
+  if (guardado('vista-version') !== novedades.version) { guardado('vista-version', novedades.version); verNotas(); }
+  buscarActualizacion();
+})();
 </script>
 </body>
 </html>

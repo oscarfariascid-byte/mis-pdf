@@ -1,8 +1,10 @@
 # Mis PDF
 
-Visor local de PDF para Linux, con backend en Rust y página en Tailwind.
+Visor local de PDF para Linux, con backend en Rust y una página sin dependencias de internet.
 
-- Lista tus PDF por carpeta, con buscador.
+- Biblioteca con miniaturas, favoritos, recientes, carpetas y buscador (Ctrl+K).
+- Editor manual: texto, dibujo, resaltado, firma, imágenes, páginas (girar, ordenar, unir, extraer),
+  marca de agua, numeración, recorte y formularios. Guarda una copia y no toca el original.
 - Lector tipo libro (dos páginas, flechas y marcador).
 - PDF → texto → revisión con una IA (Claude, Gemini u otra) → PDF nuevo.
 
@@ -20,6 +22,9 @@ Incluyen Typst y Poppler, así que no hay que instalar nada más. No están firm
 - **Windows:** en el aviso de SmartScreen, «Más información» → «Ejecutar de todas formas».
 - **Mac:** tras el primer intento, Ajustes → Privacidad y seguridad → «Abrir igualmente».
 - **Linux:** `chmod +x` al AppImage y ábrelo.
+
+Desde la v0.3.0, el botón «Actualizar» del menú descarga e instala las versiones nuevas
+desde GitHub. Solo entonces (y al comprobar si las hay) el programa se conecta a internet.
 
 Busca PDF en tu carpeta personal y en los demás discos, y los agrupa por su ubicación real.
 Los textos y PDF nuevos quedan en `Documentos/Mis PDF`. Para limitar la búsqueda, crea ahí
@@ -44,7 +49,8 @@ Con `abrir.sh`, los datos quedan en la carpeta del proyecto. Las instrucciones p
 
 ## Límites
 
-El PDF nuevo es de lectura sencilla (sin imágenes ni tablas) y los PDF escaneados necesitan OCR.
+El PDF creado desde texto es de lectura sencilla (sin imágenes ni tablas) y los PDF escaneados necesitan OCR.
+El editor no reescribe el texto original (se tapa y se escribe encima); «Tapar» oculta pero no borra el contenido.
 
 ## Licencia
 

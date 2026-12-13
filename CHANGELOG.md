@@ -1,5 +1,36 @@
 # Notas de versión
 
+## v0.3.0 (2026-12-12)
+
+**Nuevo: editor manual de PDF**
+- Escribir texto, dibujar, resaltar, tapar y añadir rectángulos, elipses, líneas, flechas, ✓ y ✗.
+- Insertar imágenes y firmar dibujando con el mouse o el dedo.
+- Girar, reordenar (arrastrando), duplicar, eliminar, extraer y añadir páginas en blanco.
+- Unir otros PDF o imágenes dentro del documento.
+- Marca de agua, numeración, recorte de márgenes, formularios y datos del documento.
+- Deshacer y rehacer. Se guarda como copia: el PDF original no se modifica.
+
+**Nueva interfaz**
+- Cuadrícula de portadas: cada PDF muestra su primera página con contenido, saltando las hojas en blanco.
+- Menú lateral con Biblioteca, Favoritos, Recientes, Mis versiones y carpetas.
+- Miniaturas, vista de cuadrícula o lista, orden y filtros.
+- Buscador que también encuentra dentro del texto ya extraído, y paleta de comandos con Ctrl+K.
+- Animaciones, tema claro y oscuro, avisos emergentes y estas notas de versión.
+- Lector con ampliación y barra de progreso.
+
+**Actualizaciones**
+- Botón para actualizar: descarga e instala la versión nueva en Windows, Linux y Mac.
+  Desde versiones anteriores hay que descargar esta a mano una última vez.
+
+**Arreglos**
+- Linux: el AppImage ya puede crear PDF (Typst quedaba dañado al empaquetarlo).
+- Los errores de las herramientas internas ahora dicen qué falló.
+
+**A tener en cuenta**
+- El texto que ya trae el PDF no se puede reescribir; se tapa y se escribe encima.
+- «Tapar» y «Recortar» ocultan, pero no borran el contenido del archivo: no sirven para datos secretos.
+- Los PDF protegidos con contraseña o permisos no se pueden editar.
+
 ## v0.2.1 (2026-12-12)
 
 **Nuevo**

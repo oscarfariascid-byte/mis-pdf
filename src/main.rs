@@ -1,6 +1,9 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 //! Visor local de PDF del ministerio: PDF -> texto -> revisión IA -> PDF.
+//! La edición de páginas ocurre en el navegador (pdf-lib); aquí solo se guardan copias.
 //! Sin argumentos abre la web; también: `visor_pdf extraer|pdf <ruta relativa a HOME> [carta]`
+mod actualizar;
+
 use percent_encoding::percent_decode_str;
 use regex::Regex;
 use serde_json::{json, Value};
@@ -19,10 +22,17 @@ type R<T> = Result<T, Box<dyn std::error::Error>>;
 
 const REVISION: &str = include_str!("../REVISION.md");
 const INDEX: &str = include_str!("../index.html");
-const TAILWIND: &str = include_str!("../vendor/tailwind.js");
+const EDITOR: &str = include_str!("../editor.js");
+const PDFLIB: &str = include_str!("../vendor/pdf-lib.js");
+const NOVEDADES: &str = include_str!("../CHANGELOG.md");
 const OMITIR: [&str; 6] = ["node_modules", "target", "build", "__pycache__", "AppData", "$RECYCLE.BIN"];
 static LISTA: Mutex<Vec<String>> = Mutex::new(Vec::new());
 const PUERTO: u16 = 8765;
+const MAX_PDF: u64 = 300_000_000;
+
+fn puerto() -> u16 {
+    env::var("VISOR_PUERTO").ok().and_then(|p| p.parse().ok()).unwrap_or(PUERTO)
+}
 
 fn home() -> PathBuf {
     dirs::home_dir().expect("no se encontró tu carpeta personal")
@@ -168,6 +178,7 @@ fn ficha(rel: &str) -> R<Value> {
         "texto": archivo("texto", rel, "md").exists(),
         "revisado": archivo("revisados", rel, "md").exists(),
         "salida": archivo("salida", rel, "pdf").exists(),
+        "editado": archivo("editados", rel, "pdf").exists(),
     }))
 }
 
@@ -346,10 +357,11 @@ fn num_paginas(pdf: &Path) -> R<u32> {
 }
 
 /// Una página como PNG, para el lector tipo libro.
-fn pagina(pdf: &Path, n: u32) -> R<Vec<u8>> {
+fn pagina(pdf: &Path, n: u32, ancho: u32) -> R<Vec<u8>> {
     let n = n.to_string();
+    let lado = ancho.clamp(100, 2400).to_string();
     let r = herramienta("pdftoppm")
-        .args(["-png", "-singlefile", "-scale-to", "1400", "-f", &n, "-l", &n])
+        .args(["-png", "-singlefile", "-cropbox", "-scale-to", &lado, "-f", &n, "-l", &n])
         .arg(pdf)
         .output()?;
     if !r.status.success() || r.stdout.is_empty() {
@@ -358,11 +370,111 @@ fn pagina(pdf: &Path, n: u32) -> R<Vec<u8>> {
     Ok(r.stdout)
 }
 
+/// ¿La imagen PGM (grises) tiene algo más que una hoja en blanco o un número de página?
+fn tiene_contenido(pgm: &[u8]) -> bool {
+    // Cabecera: "P5\n<ancho> <alto>\n255\n"
+    let pixeles = pgm.splitn(4, |&b| b == b'\n').nth(3).unwrap_or_default();
+    let oscuros = pixeles.iter().filter(|&&p| p < 230).count();
+    oscuros * 1000 > pixeles.len() * 2
+}
+
+/// Primera página con contenido (revisa las 12 primeras).
+fn primera_con_contenido(pdf: &Path) -> u32 {
+    for n in 1..=12 {
+        let n_txt = n.to_string();
+        let r = herramienta("pdftoppm")
+            .args(["-gray", "-singlefile", "-cropbox", "-scale-to", "200", "-f", &n_txt, "-l", &n_txt])
+            .arg(pdf)
+            .output();
+        match r {
+            Ok(r) if r.status.success() && !r.stdout.is_empty() => {
+                if tiene_contenido(&r.stdout) {
+                    return n;
+                }
+            }
+            _ => break,
+        }
+    }
+    1
+}
+
+/// Miniatura de la biblioteca, guardada en disco hasta que el PDF cambie.
+fn miniatura(rel: &str) -> R<Vec<u8>> {
+    let pdf = home().join(rel);
+    let cache = archivo("miniaturas", rel, "png");
+    let fecha = |p: &Path| fs::metadata(p).and_then(|m| m.modified()).ok();
+    if fecha(&cache).is_some_and(|c| Some(c) > fecha(&pdf)) {
+        return Ok(fs::read(cache)?);
+    }
+    let png = pagina(&pdf, primera_con_contenido(&pdf), 420)?;
+    fs::create_dir_all(cache.parent().unwrap())?;
+    fs::write(cache, &png)?;
+    Ok(png)
+}
+
+/// El PDF que pide la página: 0 original, 1 nuevo (texto), 2 editado, 3 borrador del editor.
+fn version(rel: &str, cual: Option<&str>) -> PathBuf {
+    match cual {
+        Some("1") => archivo("salida", rel, "pdf"),
+        Some("2") => archivo("editados", rel, "pdf"),
+        Some("3") => archivo("borradores", rel, "pdf"),
+        _ => home().join(rel),
+    }
+}
+
+/// Busca dentro del texto ya extraído o revisado.
+fn buscar(q: &str) -> Vec<Value> {
+    let q = q.trim().to_lowercase();
+    if q.chars().count() < 3 {
+        return Vec::new();
+    }
+    let lista = LISTA.lock().unwrap().clone();
+    let mut hallados = Vec::new();
+    for rel in lista {
+        let Some(texto) = fuente(&rel).and_then(|p| fs::read_to_string(p).ok()) else { continue };
+        let Some(linea) = texto.lines().find(|l| l.to_lowercase().contains(&q)) else { continue };
+        let bajo = linea.to_lowercase();
+        let desde = bajo[..bajo.find(&q).unwrap_or(0)].chars().count().saturating_sub(60);
+        let trozo: String = linea.chars().skip(desde).take(160).collect();
+        hallados.push(json!({"ruta": rel, "trozo": trozo}));
+        if hallados.len() == 40 {
+            break;
+        }
+    }
+    hallados
+}
+
+fn parametros(query: &str) -> HashMap<&str, &str> {
+    query.split('&').filter_map(|p| p.split_once('=')).collect()
+}
+
+fn ruta_de(params: &HashMap<&str, &str>) -> R<String> {
+    Ok(percent_decode_str(params.get("ruta").ok_or("Falta la ruta")?).decode_utf8()?.into_owned())
+}
+
 /// Devuelve (tipo de contenido, cuerpo).
 fn atender(req: &mut Request) -> R<(&'static str, Vec<u8>)> {
     const JSON: &str = "application/json";
     let url = req.url().to_string();
     let (path, query) = url.split_once('?').unwrap_or((&url, ""));
+    let params = parametros(query);
+    // PDF del editor: se guarda como copia, nunca sobre el original.
+    if *req.method() == Method::Post && (path == "/borrador" || path == "/editado") {
+        if cabecera(req, "Content-Type") != Some("application/pdf") {
+            return Err("Petición no válida".into());
+        }
+        let ruta = ruta_de(&params)?;
+        let rel = valida(&ruta)?;
+        let mut datos_pdf = Vec::new();
+        req.as_reader().take(MAX_PDF + 1).read_to_end(&mut datos_pdf)?;
+        if datos_pdf.len() as u64 > MAX_PDF || !datos_pdf.starts_with(b"%PDF") {
+            return Err("El archivo no es un PDF válido o supera 300 MB".into());
+        }
+        let destino = version(rel, Some(if path == "/editado" { "2" } else { "3" }));
+        fs::create_dir_all(destino.parent().unwrap())?;
+        fs::write(&destino, datos_pdf)?;
+        return Ok((JSON, json!({"archivo": destino.to_string_lossy()}).to_string().into_bytes()));
+    }
     if *req.method() == Method::Post {
         if cabecera(req, "Content-Type") != Some(JSON) {
             return Err("Petición no válida".into());
@@ -370,9 +482,12 @@ fn atender(req: &mut Request) -> R<(&'static str, Vec<u8>)> {
         let mut cuerpo = String::new();
         req.as_reader().take(20_000_000).read_to_string(&mut cuerpo)?;
         let d: Value = serde_json::from_str(&cuerpo)?;
-        if path == "/salir" {
+        if path == "/salir" || path == "/actualizar" {
+            if path == "/actualizar" {
+                actualizar::instalar()?;
+            }
             thread::spawn(|| {
-                thread::sleep(std::time::Duration::from_millis(300));
+                thread::sleep(std::time::Duration::from_millis(500));
                 std::process::exit(0);
             });
             return Ok((JSON, b"{}".to_vec()));
@@ -392,27 +507,34 @@ fn atender(req: &mut Request) -> R<(&'static str, Vec<u8>)> {
     }
     match path {
         "/" => return Ok(("text/html; charset=utf-8", INDEX.into())),
-        "/tailwind.js" => return Ok(("text/javascript; charset=utf-8", TAILWIND.into())),
+        "/editor.js" => return Ok(("text/javascript; charset=utf-8", EDITOR.into())),
+        "/pdf-lib.js" => return Ok(("text/javascript; charset=utf-8", PDFLIB.into())),
+        "/novedades" => {
+            let v = json!({"version": env!("CARGO_PKG_VERSION"), "notas": NOVEDADES});
+            return Ok((JSON, serde_json::to_vec(&v)?));
+        }
+        "/actualizacion" => return Ok((JSON, serde_json::to_vec(&actualizar::consultar()?)?)),
+        "/buscar" => {
+            let q = percent_decode_str(params.get("q").unwrap_or(&"")).decode_utf8()?;
+            return Ok((JSON, serde_json::to_vec(&buscar(&q))?));
+        }
         "/lista" => {
             let fichas: Vec<Value> = listar().iter().filter_map(|r| ficha(r).ok()).collect();
             return Ok((JSON, serde_json::to_vec(&fichas)?));
         }
         _ => {}
     }
-    let params: HashMap<&str, &str> =
-        query.split('&').filter_map(|p| p.split_once('=')).collect();
-    let ruta = percent_decode_str(params.get("ruta").ok_or("Falta la ruta")?).decode_utf8()?;
+    let ruta = ruta_de(&params)?;
     let rel = valida(&ruta)?;
-    let pdf = if params.get("nuevo") == Some(&"1") {
-        archivo("salida", rel, "pdf")
-    } else {
-        home().join(rel)
-    };
+    let pdf = version(rel, params.get("nuevo").copied());
     match path {
         "/paginas" => Ok((JSON, json!({"total": num_paginas(&pdf)?}).to_string().into_bytes())),
-        "/pagina" => Ok(("image/png", pagina(&pdf, params.get("n").ok_or("Falta n")?.parse()?)?)),
-        "/pdf" => Ok(("application/pdf", fs::read(home().join(rel))?)),
-        "/salida" => Ok(("application/pdf", fs::read(archivo("salida", rel, "pdf"))?)),
+        "/portada" => Ok(("image/png", miniatura(rel)?)),
+        "/pagina" => {
+            let ancho = params.get("w").and_then(|w| w.parse().ok()).unwrap_or(1400);
+            Ok(("image/png", pagina(&pdf, params.get("n").ok_or("Falta n")?.parse()?, ancho)?))
+        }
+        "/pdf" => Ok(("application/pdf", fs::read(pdf)?)),
         "/texto" => {
             let n = nombre(rel);
             let v = json!({
@@ -426,9 +548,27 @@ fn atender(req: &mut Request) -> R<(&'static str, Vec<u8>)> {
     }
 }
 
+#[cfg(test)]
+mod pruebas {
+    use super::tiene_contenido;
+
+    fn pgm(oscuros: usize) -> Vec<u8> {
+        let mut v = b"P5\n100 100\n255\n".to_vec();
+        v.extend((0..10_000).map(|i| if i < oscuros { 0u8 } else { 255 }));
+        v
+    }
+
+    #[test]
+    fn salta_hojas_en_blanco_y_solo_numeradas() {
+        assert!(!tiene_contenido(&pgm(0)));
+        assert!(!tiene_contenido(&pgm(10)));
+        assert!(tiene_contenido(&pgm(60)));
+    }
+}
+
 fn responder(mut req: Request) {
     // Solo se aceptan peticiones locales
-    let local = [format!("127.0.0.1:{PUERTO}"), format!("localhost:{PUERTO}")];
+    let local = [format!("127.0.0.1:{}", puerto()), format!("localhost:{}", puerto())];
     let (code, tipo, cuerpo) = if !cabecera(&req, "Host").is_some_and(|h| local.iter().any(|l| l == h)) {
         (403, "text/plain", b"host".to_vec())
     } else {
@@ -450,12 +590,12 @@ fn main() -> R<()> {
         ["pdf", ruta, formato] => return generar(ruta, formato),
         _ => return Err("Uso: visor_pdf [extraer|pdf <ruta> [carta]]".into()),
     }
-    let url = format!("http://127.0.0.1:{PUERTO}");
-    let srv = match Server::http(("127.0.0.1", PUERTO)) {
+    let url = format!("http://127.0.0.1:{}", puerto());
+    let srv = match Server::http(("127.0.0.1", puerto())) {
         Ok(s) => Arc::new(s),
         Err(e) => {
             // Ya hay un visor abierto: solo mostrarlo.
-            if std::net::TcpStream::connect(("127.0.0.1", PUERTO)).is_ok() {
+            if std::net::TcpStream::connect(("127.0.0.1", puerto())).is_ok() {
                 abrir_navegador(&url)?;
                 return Ok(());
             }
