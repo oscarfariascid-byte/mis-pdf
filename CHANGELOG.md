@@ -1,5 +1,17 @@
 # Notas de versión
 
+## v0.3.1 (2026-12-12)
+
+**Nuevo: chat con tu IA**
+- Al leer un PDF aparece un chat a la derecha para pedir cambios a Claude o AGY, con elección de modelo.
+- Detecta cuál está instalado; hace falta tener al menos uno e iniciada la sesión.
+- El PDF modificado se muestra en el lector y el cambio se puede deshacer.
+- La IA trabaja sobre una copia del texto, sin acceso a la terminal.
+
+**A tener en cuenta**
+- El PDF nuevo se rehace desde el texto, sin el diseño original. El archivo original no se modifica.
+- El texto del PDF se envía a la IA elegida.
+
 ## v0.3.0 (2026-12-12)
 
 **Nuevo: editor manual de PDF**

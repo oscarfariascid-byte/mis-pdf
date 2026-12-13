@@ -7,6 +7,7 @@ Visor local de PDF para Linux, con backend en Rust y una página sin dependencia
   marca de agua, numeración, recorte y formularios. Guarda una copia y no toca el original.
 - Lector tipo libro (dos páginas, flechas y marcador).
 - PDF → texto → revisión con una IA (Claude, Gemini u otra) → PDF nuevo.
+- Chat junto al lector para pedir cambios a Claude Code o AGY, si los tienes instalados.
 
 Extraer el texto y crear el PDF ocurre en tu equipo, sin gastar tokens. Solo la revisión los usa.
 

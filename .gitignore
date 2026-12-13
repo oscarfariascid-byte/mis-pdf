@@ -2,4 +2,6 @@ target/
 texto/
 revisados/
 salida/
+chat/
 *.pdf
+miniaturas/

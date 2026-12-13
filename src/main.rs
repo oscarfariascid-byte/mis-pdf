@@ -4,6 +4,8 @@
 //! Sin argumentos abre la web; también: `visor_pdf extraer|pdf <ruta relativa a HOME> [carta]`
 mod actualizar;
 
+mod chat;
+
 use percent_encoding::percent_decode_str;
 use regex::Regex;
 use serde_json::{json, Value};
@@ -494,6 +496,8 @@ fn atender(req: &mut Request) -> R<(&'static str, Vec<u8>)> {
         }
         let rel = valida(d["ruta"].as_str().unwrap_or(""))?;
         match path {
+            "/chat" => return Ok((JSON, serde_json::to_vec(&chat::conversar(rel, &d)?)?)),
+            "/deshacer" => return Ok((JSON, serde_json::to_vec(&chat::deshacer(rel, &d)?)?)),
             "/extraer" => extraer(rel)?,
             "/generar" => generar(rel, d["formato"].as_str().unwrap_or(""))?,
             "/guardar" => {
@@ -508,6 +512,7 @@ fn atender(req: &mut Request) -> R<(&'static str, Vec<u8>)> {
     match path {
         "/" => return Ok(("text/html; charset=utf-8", INDEX.into())),
         "/editor.js" => return Ok(("text/javascript; charset=utf-8", EDITOR.into())),
+        "/chat.js" => return Ok(("text/javascript; charset=utf-8", include_str!("../chat.js").into())),
         "/pdf-lib.js" => return Ok(("text/javascript; charset=utf-8", PDFLIB.into())),
         "/novedades" => {
             let v = json!({"version": env!("CARGO_PKG_VERSION"), "notas": NOVEDADES});
@@ -518,6 +523,7 @@ fn atender(req: &mut Request) -> R<(&'static str, Vec<u8>)> {
             let q = percent_decode_str(params.get("q").unwrap_or(&"")).decode_utf8()?;
             return Ok((JSON, serde_json::to_vec(&buscar(&q))?));
         }
+        "/ia" => return Ok((JSON, serde_json::to_vec(&chat::disponibles())?)),
         "/lista" => {
             let fichas: Vec<Value> = listar().iter().filter_map(|r| ficha(r).ok()).collect();
             return Ok((JSON, serde_json::to_vec(&fichas)?));
