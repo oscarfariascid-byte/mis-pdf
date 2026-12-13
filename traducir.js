@@ -2,8 +2,15 @@
 (() => {
   const idiomas = [['', '🌐 Original'], ['es', 'Español'], ['en', 'Inglés'], ['pt', 'Portugués'], ['fr', 'Francés'], ['de', 'Alemán'], ['it', 'Italiano']];
   const sel = el('select', {title: 'Traducir las páginas que vas leyendo'}, ...idiomas.map(([v, t]) => new Option(t, v)));
-  const motor = el('select', {title: 'Con qué traducir'}, new Option('⚡ Normal (sin tokens)', 'normal'), new Option('✨ Con IA', 'ia'));
-  motor.value = localStorage.getItem('motorTraduccion') || 'normal';
+  const normal = () => new Option('⚡ Normal (sin tokens)', 'normal');
+  const motor = el('select', {title: 'Con qué traducir'}, normal());
+  // Las IA instaladas y sus modelos; se usa lo último elegido o lo que diga preferencias.json.
+  const motoresListos = fetch('/ia').then(r => r.json()).then(ias => {
+    motor.replaceChildren(normal(), ...ias.map(ia => el('optgroup', {label: '✨ ' + ia.nombre},
+      ...ia.modelos.filter(m => m.id).map(m => new Option(`✨ ${ia.nombre} · ${m.nombre.replace('Claude ', '')}`, `ia~${ia.id}~${m.id}`)))));
+    motor.value = localStorage.getItem('motorTraductor') || ias[0]?.traductor || 'normal';
+    if (!motor.value) motor.value = 'normal';
+  });
   const estado = el('span', {style: 'font-size:12px;opacity:.8'});
   document.head.append(el('style', {textContent: 'aside select{-webkit-appearance:none;appearance:none} #libro .cinta select{-webkit-appearance:none;appearance:none;width:auto;padding:6px 12px;background:#2b2825;color:#eee7dc;border-color:#ffffff24} #hojas img.traduciendo{opacity:.45;filter:blur(1px)}'}));
   $('lupa-libro').before(sel, motor, estado);
@@ -93,8 +100,8 @@
         .finally(() => img.classList.remove('traduciendo'));
     }
   };
-  sel.onchange = () => ir(lib.n);
-  motor.onchange = () => { localStorage.setItem('motorTraduccion', motor.value); ir(lib.n); };
+  sel.onchange = async () => { await motoresListos; ir(lib.n); };
+  motor.onchange = () => { localStorage.setItem('motorTraductor', motor.value); ir(lib.n); };
   // Cada PDF se abre en su idioma original, para no gastar sin querer.
   const leerBase = leer;
   window.leer = (d, version) => {

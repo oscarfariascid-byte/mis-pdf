@@ -64,7 +64,8 @@
   const persistir = () => { guardado('chats', chats); guardado('chatActivo', activo); };
 
   function nuevo(datos = {}) {
-    const c = {id: Date.now().toString(36), nombre: 'Chat nuevo', ia: ia.value, modelo: modelo.value, ruta: '', agy: '', claude: {}, mensajes: [], ...datos};
+    const favorita = ias?.find(x => x.preferida)?.id;
+    const c = {id: Date.now().toString(36), nombre: 'Chat nuevo', ia: favorita || ia.value, modelo: favorita ? '' : modelo.value, ruta: '', agy: '', claude: {}, mensajes: [], ...datos};
     chats = chats.filter(x => x.mensajes.length || x.agy); // sin chats vacíos repetidos
     chats.unshift(c);
     chats = chats.slice(0, 40);
@@ -161,6 +162,13 @@
     ia.replaceChildren(...ias.map(x => new Option(x.nombre, x.id)));
     ponerModelos();
     enviar.disabled = !ias.length;
+    // La primera vez con una IA preferida, los chats ya guardados pasan a usarla.
+    const favorita = ias.find(x => x.preferida)?.id;
+    if (favorita && guardado('iaPreferida') !== favorita) {
+      chats.forEach(c => { c.ia = favorita; c.modelo = ''; });
+      guardado('iaPreferida', favorita);
+      persistir();
+    }
     if (!actual()) nuevo(); else { mostrar(); pintarLista(); }
     await Promise.all([cargarAnteriores(), sincronizar(actual())]);
   }

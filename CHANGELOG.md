@@ -1,5 +1,10 @@
 # Notas de versión
 
+## v0.4.1 (2026-12-12)
+
+- El traductor permite elegir la IA y el modelo.
+- Se puede fijar la IA y el traductor por defecto en `preferencias.json`, en la carpeta de datos.
+
 ## v0.4.0 (2026-12-12)
 
 **Nuevo**

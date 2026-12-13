@@ -29,7 +29,7 @@ pub(crate) fn buscar(programa: &str) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-fn modelos_claude() -> Vec<Value> {
+pub(crate) fn modelos_claude() -> Vec<Value> {
     [("sonnet", "Claude Sonnet"), ("opus", "Claude Opus"), ("haiku", "Claude Haiku")]
         .iter()
         .map(|(id, n)| json!({"id": id, "nombre": n}))
@@ -59,6 +59,19 @@ pub fn disponibles() -> Value {
         let mut modelos = vec![json!({"id": "", "nombre": "Modelo predeterminado"})];
         modelos.extend(modelos_agy().iter().cloned());
         ias.push(json!({"id": "agy", "nombre": "AGY", "modelos": modelos}));
+    }
+    // preferencias.json (opcional): {"ia": "agy", "traductor": "ia~agy~modelo"}
+    let pref: Value = fs::read_to_string(datos().join("preferencias.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    if let Some(i) = ias.iter().position(|x| x["id"] == pref["ia"]) {
+        let mut elegida = ias.remove(i);
+        elegida["preferida"] = json!(true);
+        ias.insert(0, elegida);
+    }
+    if let Some(primera) = ias.first_mut() {
+        primera["traductor"] = pref["traductor"].clone();
     }
     Value::Array(ias)
 }
