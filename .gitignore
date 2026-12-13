@@ -5,3 +5,6 @@ salida/
 chat/
 *.pdf
 miniaturas/
+traducciones/
+.webview/
+modelos/

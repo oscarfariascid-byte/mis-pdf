@@ -7,7 +7,8 @@ Visor local de PDF para Linux, con backend en Rust y una página sin dependencia
   marca de agua, numeración, recorte y formularios. Guarda una copia y no toca el original.
 - Lector tipo libro (dos páginas, flechas y marcador).
 - PDF → texto → revisión con una IA (Claude, Gemini u otra) → PDF nuevo.
-- Chat junto al lector para pedir cambios a Claude Code o AGY, si los tienes instalados.
+- Chat flotante para preguntar o pedir cambios a Claude Code o AGY, si los tienes instalados.
+- Traducción en el lector, sin tokens (traductor de Firefox) o con IA.
 
 Extraer el texto y crear el PDF ocurre en tu equipo, sin gastar tokens. Solo la revisión los usa.
 
@@ -37,6 +38,9 @@ Requisitos:
 
 [Rust](https://rustup.rs), [Typst](https://typst.app) y `poppler-utils` (`pdftotext`, `pdftoppm`, `pdfinfo`).
 Solo hace falta para compilar; los instaladores ya lo incluyen todo.
+
+En Linux, la ventana propia necesita `libwebkit2gtk-4.1-dev` para compilar. Sin ella:
+`cargo build --release --no-default-features` (abre en el navegador).
 
 ## Uso
 

@@ -1,5 +1,20 @@
 # Notas de versión
 
+## v0.4.0 (2026-12-12)
+
+**Nuevo**
+- Ventana propia en Windows y Mac (y en Linux al compilar desde el código); ya no depende del navegador.
+- Traducción en el lector a seis idiomas, página por página, con el traductor de Firefox
+  (sin tokens, en tu equipo) o con IA.
+- La IA puede leer el PDF y escribir sobre él conservando el diseño: reemplazar, agregar, resaltar o tapar.
+- Chat como isla flotante, con varios chats, uno por PDF, y las conversaciones anteriores de AGY.
+- Memoria y preferencias junto a cada PDF (`Nombre.AGENTS.md`), compartida por Claude y AGY.
+
+**A tener en cuenta**
+- El traductor normal descarga cada idioma la primera vez (unos 20 MB).
+- El AppImage de Linux sigue abriendo en el navegador.
+- Lo reemplazado o tapado sigue dentro del archivo: no sirve para ocultar datos privados.
+
 ## v0.3.1 (2026-12-12)
 
 **Nuevo: chat con tu IA**

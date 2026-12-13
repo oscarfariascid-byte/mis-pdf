@@ -4,3 +4,5 @@ Mis PDF (licencia MIT) se distribuye junto con estos programas independientes:
 - Poppler (pdftotext, pdftoppm, pdfinfo), licencia GPL: https://gitlab.freedesktop.org/poppler/poppler
   Binarios de Windows: https://github.com/oschwartz10612/poppler-windows
   Linux: paquetes de Ubuntu. Mac: paquetes de Homebrew.
+- Bergamot (traductor de Firefox), licencia MPL 2.0: https://github.com/browsermt/bergamot-translator
+  Los modelos se descargan de Mozilla la primera vez que se usa cada idioma.

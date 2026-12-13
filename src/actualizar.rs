@@ -43,14 +43,14 @@ fn instalacion() -> Option<PathBuf> {
     (app.extension()? == "app" && !movida).then(|| app.to_path_buf())
 }
 
-fn curl(args: &[&str]) -> R<Vec<u8>> {
+pub(crate) fn curl(args: &[&str]) -> R<Vec<u8>> {
     let r = comando(if cfg!(windows) { "curl.exe" } else { "curl" })
         .args(["-fsSL", "--max-time", "900", "-A", "mis-pdf"])
         .args(args)
         .output()
         .map_err(|e| format!("No se encontró curl: {e}"))?;
     if !r.status.success() {
-        return Err(format!("No se pudo conectar con GitHub: {}", String::from_utf8_lossy(&r.stderr).trim()).into());
+        return Err(format!("No se pudo descargar: {}", String::from_utf8_lossy(&r.stderr).trim()).into());
     }
     Ok(r.stdout)
 }

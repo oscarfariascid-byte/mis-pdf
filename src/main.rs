@@ -5,6 +5,11 @@
 mod actualizar;
 
 mod chat;
+mod directo;
+mod modelos;
+#[cfg(feature = "ventana")]
+mod ventana;
+mod traducir;
 
 use percent_encoding::percent_decode_str;
 use regex::Regex;
@@ -494,9 +499,15 @@ fn atender(req: &mut Request) -> R<(&'static str, Vec<u8>)> {
             });
             return Ok((JSON, b"{}".to_vec()));
         }
+        // El chat puede usarse sin PDF elegido.
+        if path == "/chat" && d["ruta"].as_str().unwrap_or("").is_empty() {
+            return Ok((JSON, serde_json::to_vec(&chat::conversar(None, &d)?)?));
+        }
         let rel = valida(d["ruta"].as_str().unwrap_or(""))?;
         match path {
-            "/chat" => return Ok((JSON, serde_json::to_vec(&chat::conversar(rel, &d)?)?)),
+            "/chat" => return Ok((JSON, serde_json::to_vec(&chat::conversar(Some(rel), &d)?)?)),
+            "/traducir" => return Ok((JSON, serde_json::to_vec(&traducir::pagina(rel, &d)?)?)),
+            "/memoria" => chat::guardar_memoria(rel, d["texto"].as_str().ok_or("Falta el texto")?)?,
             "/deshacer" => return Ok((JSON, serde_json::to_vec(&chat::deshacer(rel, &d)?)?)),
             "/extraer" => extraer(rel)?,
             "/generar" => generar(rel, d["formato"].as_str().unwrap_or(""))?,
@@ -512,6 +523,19 @@ fn atender(req: &mut Request) -> R<(&'static str, Vec<u8>)> {
     match path {
         "/" => return Ok(("text/html; charset=utf-8", INDEX.into())),
         "/editor.js" => return Ok(("text/javascript; charset=utf-8", EDITOR.into())),
+        "/traducir.js" => return Ok(("text/javascript; charset=utf-8", include_str!("../traducir.js").into())),
+        "/bergamot/translator.js" => return Ok(("text/javascript; charset=utf-8", include_str!("../vendor/bergamot/translator.js").into())),
+        "/bergamot/worker/translator-worker.js" => return Ok(("text/javascript; charset=utf-8", include_str!("../vendor/bergamot/worker/translator-worker.js").into())),
+        "/bergamot/worker/bergamot-translator-worker.js" => return Ok(("text/javascript; charset=utf-8", include_str!("../vendor/bergamot/worker/bergamot-translator-worker.js").into())),
+        "/bergamot/worker/bergamot-translator-worker.wasm" => return Ok(("application/wasm", include_bytes!("../vendor/bergamot/worker/bergamot-translator-worker.wasm").to_vec())),
+        "/modelo" => {
+            let (de, a) = query.split_once('&').ok_or("Faltan los idiomas")?;
+            let modelo = modelos::preparar(de.strip_prefix("de=").unwrap_or(""), a.strip_prefix("a=").unwrap_or(""))?;
+            return Ok((JSON, serde_json::to_vec(&modelo)?));
+        }
+        p if p.starts_with("/modelos/") => {
+            return Ok(("application/octet-stream", fs::read(modelos::archivo_modelo(&p[9..])?)?));
+        }
         "/chat.js" => return Ok(("text/javascript; charset=utf-8", include_str!("../chat.js").into())),
         "/pdf-lib.js" => return Ok(("text/javascript; charset=utf-8", PDFLIB.into())),
         "/novedades" => {
@@ -524,6 +548,11 @@ fn atender(req: &mut Request) -> R<(&'static str, Vec<u8>)> {
             return Ok((JSON, serde_json::to_vec(&buscar(&q))?));
         }
         "/ia" => return Ok((JSON, serde_json::to_vec(&chat::disponibles())?)),
+        "/agy/conversaciones" => return Ok((JSON, serde_json::to_vec(&chat::conversaciones())?)),
+        "/agy/historial" => {
+            let id = query.strip_prefix("id=").ok_or("Falta la conversación")?;
+            return Ok((JSON, serde_json::to_vec(&chat::historial(id)?)?));
+        }
         "/lista" => {
             let fichas: Vec<Value> = listar().iter().filter_map(|r| ficha(r).ok()).collect();
             return Ok((JSON, serde_json::to_vec(&fichas)?));
@@ -538,8 +567,18 @@ fn atender(req: &mut Request) -> R<(&'static str, Vec<u8>)> {
         "/portada" => Ok(("image/png", miniatura(rel)?)),
         "/pagina" => {
             let ancho = params.get("w").and_then(|w| w.parse().ok()).unwrap_or(1400);
-            Ok(("image/png", pagina(&pdf, params.get("n").ok_or("Falta n")?.parse()?, ancho)?))
+            let n: u32 = params.get("n").ok_or("Falta n")?.parse()?;
+            // Las páginas traducidas se guardan sueltas, una por archivo.
+            let png = match params.get("idioma") {
+                Some(codigo) => {
+                    let motor = params.get("motor").copied().unwrap_or("normal");
+                    pagina(&traducir::ruta(rel, params.get("nuevo").copied(), codigo, motor, n)?, 1, ancho)?
+                }
+                None => pagina(&pdf, n, ancho)?,
+            };
+            Ok(("image/png", png))
         }
+        "/memoria" => Ok((JSON, serde_json::to_vec(&json!({"texto": chat::leer_memoria(rel)}))?)),
         "/pdf" => Ok(("application/pdf", fs::read(pdf)?)),
         "/texto" => {
             let n = nombre(rel);
@@ -588,13 +627,15 @@ fn responder(mut req: Request) {
 }
 
 fn main() -> R<()> {
-    let args: Vec<String> = env::args().skip(1).collect();
+    let mut args: Vec<String> = env::args().skip(1).collect();
+    let en_navegador = args.iter().any(|a| a == "--navegador");
+    args.retain(|a| a != "--navegador");
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => {}
         ["extraer", ruta] => return extraer(ruta),
         ["pdf", ruta] => return generar(ruta, "media"),
         ["pdf", ruta, formato] => return generar(ruta, formato),
-        _ => return Err("Uso: visor_pdf [extraer|pdf <ruta> [carta]]".into()),
+        _ => return Err("Uso: visor_pdf [--navegador] [extraer|pdf <ruta> [carta]]".into()),
     }
     let url = format!("http://127.0.0.1:{}", puerto());
     let srv = match Server::http(("127.0.0.1", puerto())) {
@@ -602,7 +643,7 @@ fn main() -> R<()> {
         Err(e) => {
             // Ya hay un visor abierto: solo mostrarlo.
             if std::net::TcpStream::connect(("127.0.0.1", puerto())).is_ok() {
-                abrir_navegador(&url)?;
+                mostrar(&url, en_navegador);
                 return Ok(());
             }
             return Err(e.to_string().into());
@@ -616,11 +657,28 @@ fn main() -> R<()> {
         }
     }
     println!("Visor en {url}  (Ctrl+C para salir)");
+    let servidor = thread::spawn(move || {
+        for req in srv.incoming_requests() {
+            thread::spawn(move || responder(req));
+        }
+    });
     if env::var_os("SIN_NAVEGADOR").is_none() {
-        let _ = abrir_navegador(&url);
+        mostrar(&url, en_navegador);
     }
-    for req in srv.incoming_requests() {
-        thread::spawn(move || responder(req));
-    }
+    // Sin ventana propia (o en el navegador) el programa sigue hasta «Cerrar visor».
+    let _ = servidor.join();
     Ok(())
+}
+
+/// Abre la ventana del programa; si el equipo no puede, usa el navegador.
+fn mostrar(url: &str, en_navegador: bool) {
+    #[cfg(feature = "ventana")]
+    if !en_navegador {
+        // Al cerrar la ventana termina el programa, así que solo vuelve si falló.
+        if let Err(e) = ventana::abrir(url) {
+            eprintln!("No se pudo abrir la ventana ({e}); uso el navegador.");
+        }
+    }
+    let _ = en_navegador;
+    let _ = abrir_navegador(url);
 }

@@ -51,7 +51,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
-      - run: cargo build --release --locked
+      # El AppImage abre en el navegador: WebKitGTK no se puede empaquetar de forma fiable
+      - run: cargo build --release --locked --no-default-features
       - name: Crear AppImage
         run: |
           gh release download "$TYPST" -R typst/typst -p typst-x86_64-unknown-linux-musl.tar.xz
@@ -101,8 +102,8 @@ jobs:
             <key>CFBundleIdentifier</key><string>io.github.mispdf</string>
             <key>CFBundleExecutable</key><string>visor_pdf</string>
             <key>CFBundlePackageType</key><string>APPL</string>
+            <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
             <key>CFBundleShortVersionString</key><string>$V</string>
-            <key>LSUIElement</key><true/>
           </dict></plist>
           PLIST
           find "$C/libs" "$C/MacOS" -type f ! -name visor_pdf -exec codesign --force -s - {} \;
