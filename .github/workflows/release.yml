@@ -58,14 +58,18 @@ jobs:
           tar -xf typst-*.tar.xz
           cp typst-*/typst .
           gh release download continuous -R linuxdeploy/linuxdeploy -p linuxdeploy-x86_64.AppImage
-          chmod +x linuxdeploy-x86_64.AppImage
+          gh release download continuous -R AppImage/appimagetool -p appimagetool-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage appimagetool-x86_64.AppImage
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir \
+            -e target/release/visor_pdf \
+            -e /usr/bin/pdftotext -e /usr/bin/pdftoppm -e /usr/bin/pdfinfo \
+            -d paquete/mis-pdf.desktop -i paquete/mis-pdf.svg
+          # Typst se copia después: linuxdeploy modifica los ejecutables y este es estático
+          cp typst AppDir/usr/bin/
           mkdir -p AppDir/usr/share/doc/mis-pdf dist
           cp LICENSE paquete/AVISOS.txt AppDir/usr/share/doc/mis-pdf/
-          APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 LDAI_OUTPUT="dist/Mis-PDF-${GITHUB_REF_NAME//\//-}-linux-x86_64.AppImage" \
-            ./linuxdeploy-x86_64.AppImage --appdir AppDir \
-            -e target/release/visor_pdf -e typst \
-            -e /usr/bin/pdftotext -e /usr/bin/pdftoppm -e /usr/bin/pdfinfo \
-            -d paquete/mis-pdf.desktop -i paquete/mis-pdf.svg --output appimage
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage AppDir "dist/Mis-PDF-${GITHUB_REF_NAME//\//-}-linux-x86_64.AppImage"
       - name: Probar
         run: APPIMAGE_EXTRACT_AND_RUN=1 sh paquete/prueba.sh "$(ls "$PWD"/dist/*.AppImage)" ./typst
       - uses: actions/upload-artifact@v4

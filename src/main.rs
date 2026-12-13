@@ -219,7 +219,7 @@ fn extraer(rel: &str) -> R<()> {
         .arg("-")
         .output()?;
     if !r.status.success() {
-        return Err(String::from_utf8_lossy(&r.stderr).into_owned().into());
+        return Err(format!("pdftotext falló ({}): {}", r.status, String::from_utf8_lossy(&r.stderr)).into());
     }
     let crudo = String::from_utf8_lossy(&r.stdout);
     if crudo.trim().chars().count() < 50 {
@@ -317,7 +317,8 @@ fn generar(rel: &str, formato: &str) -> R<()> {
     let r = herramienta("typst").arg("compile").arg(&typ).arg(&pdf).output()?;
     fs::remove_file(&typ)?;
     if !r.status.success() {
-        return Err(String::from_utf8_lossy(&r.stderr).chars().take(500).collect::<String>().into());
+        let detalle: String = String::from_utf8_lossy(&r.stderr).chars().take(500).collect();
+        return Err(format!("typst falló ({}): {detalle}", r.status).into());
     }
     Ok(())
 }
